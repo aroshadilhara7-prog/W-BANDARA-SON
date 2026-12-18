@@ -53,6 +53,7 @@
    <div class="section-heading"><span class="section-number">04</span><div><h3>රියදුරුට ලබාදුන් දෑ</h3><small>බේසම් / කොප්ප සහ ලොරි කුලිය</small></div></div>
    <div id="basinRows" class="basin-grid"></div>
    <div class="field-grid compact-fields"><label>ලොරි කුලිය (රු.)<input id="hire" type="number" min="0" value="2500" inputmode="decimal"></label><label>පරණ ණයෙන් අද අඩු කරන මුදල (රු.)<input id="debtDeduction" type="number" min="0" value="0" inputmode="decimal"></label></div>
+   <div class="field-grid"><label>අද රියදුරුට ගෙවූ මුදල (රු.)<input id="paidAmount" type="number" min="0" value="0" inputmode="decimal"></label><div class="field-helper">ගෙවූ මුදල පමණක් සටහන් කරන්න. ඉතිරි ගෙවිය යුතු මුදල බිල්පතේ පෙන්වයි.</div></div>
    <div class="info-note"><b>සැලකිය යුතුයි:</b> පරණ ණය ස්වයංක්‍රීයව අඩු නොවේ. අද රියදුරුට ගෙවිය යුතු මුදලෙන් අඩු කිරීමට අවශ්‍ය නම් පමණක් මුදල ඇතුළත් කරන්න. ඉතිරි ණය ගිණුමේ යාවත්කාලීන වේ.</div>
   </div>
   <div class="settlement-card">
@@ -62,8 +63,9 @@
    <div class="calc-row"><span>බේසම් / කොප්ප එකතුව</span><b id="basinTotal">රු. 0</b></div>
    <div class="calc-row"><span>අත්තිකාරම් + ලොරි කුලිය</span><b id="advanceHireTotal">රු. 0</b></div>
    <div class="calc-row deduction-row"><span>පරණ ණයෙන් අඩු කිරීම</span><b id="deductionTotal">රු. 0</b></div>
-   <div class="calc-final"><div><small id="settlementLabel">අවසන් ගෙවීම</small><strong id="settlementHint">ගණනය සූදානම්</strong></div><b id="settlement">රු. 0</b></div>
-   <p class="calc-foot" id="debtHint">බඩු ප්‍රමාණ සහ මුදල් ඇතුළත් කළ විට ශේෂය මෙහි පෙන්වයි.</p>
+   <div class="calc-row"><span>අද රියදුරුට ගෙවූ මුදල</span><b id="paidTotal">රු. 0</b></div>
+   <div class="calc-final"><div><small id="settlementLabel">අවසන් ශේෂය</small><strong id="settlementHint">ගණනය සූදානම්</strong></div><b id="settlement">රු. 0</b></div>
+   <p class="calc-foot" id="debtHint">බඩු ප්‍රමාණ සහ මුදල් ඇතුළත් කළ විට ශේෂය මෙහි පෙන්වයි.</p><p class="calc-foot" id="payableHint"></p>
   </div>
   <label class="notes-field">අමතර සටහන (අවශ්‍ය නම්)<textarea id="billNote" rows="2" placeholder="උදා: විශේෂ අඩුකිරීම් හෝ වෙනත් විස්තර"></textarea></label>
   <div class="form-actions"><button class="btn-primary" id="saveBill">බිල්පත සුරකින්න <span>→</span></button><button class="btn-light" id="resetBill">නැවත සකසන්න</button></div>
