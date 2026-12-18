@@ -1,1 +1,16 @@
-{"name":"W. BANDARA & SON","short_name":"WB & SON","description":"Iron and scrap business management","start_url":"./","display":"standalone","background_color":"#f2f6f3","theme_color":"#123b32","lang":"si","icons":[]}
+{
+  "id": "./",
+  "name": "W. BANDARA & SON — Iron & Scrap Management",
+  "short_name": "WB & SON",
+  "description": "W. BANDARA & SON ව්‍යාපාර කළමනාකරණය",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6f3",
+  "theme_color": "#102f28",
+  "lang": "si",
+  "icons": [
+    {"src":"brand-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
