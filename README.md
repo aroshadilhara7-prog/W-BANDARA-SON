@@ -3,17 +3,19 @@
 **Sinhala-first, mobile-first iron and scrap business management app.**
 
 ## Current starter features
-- Premium responsive dashboard and daily bill form.
+- Premium responsive dashboard designed for Android-sized screens.
 - Dynamic truck and driver management.
-- Scrap items and bottle items displayed in separate sections.
-- Editable per-kilogram item prices and basin/cup unit prices.
-- Daily advances, truck hire, basin/cup values, and live settlement calculation.
-- One bill per truck per day validation.
-- Driver debt ledger: opening balances, new debt from daily settlements, optional bill deductions, partial payments, and event history.
-- Bill history with itemized bill view, print / Save as PDF, and WhatsApp text sharing.
+- Daily bill entry with one-bill-per-truck-per-day validation.
+- Scrap and bottle items shown in separate sections.
+- Editable item names and per-kilogram prices; editable basin/cup prices.
+- Daily advances, truck hire, basin/cup quantities, and live settlement calculation.
+- Driver debt ledger: opening balances, new debt from daily settlements, optional bill deductions, partial repayments, and event history.
+- Driver payment tracking on each bill: paid in full, partially paid, or pending; later payments can be added with a history record.
+- Searchable bill history with itemized bill view, print / Save as PDF, and itemized WhatsApp text sharing.
+- Monthly summaries and truck-wise reports.
 - JSON backup export and restore.
-- Installable PWA manifest, app icon, and basic offline shell cache.
-- Historical bills store item names and unit prices as snapshots.
+- Installable PWA manifest, app icon, and versioned offline shell cache.
+- Historical bills preserve item names and unit prices as snapshots.
 
 ## Run / deploy
 Serve the repository root over HTTPS (or localhost for development). The service worker requires a secure context. The app can then be installed from a supported mobile browser using its Install / Add to Home Screen option.
@@ -24,7 +26,7 @@ This is still an early client-side version. Business records currently live in t
 The PWA cache is versioned so a newly deployed app shell can update without intentionally clearing browser local storage. Always test upgrades with a backup before entering real business records.
 
 ## Next stages
-1. Verify the settlement and debt rules with sample daily bills from the business.
+1. Verify settlement, debt and payment rules with sample daily bills from the business.
 2. Add secure authentication, a hosted database, audit trail, and automated backups.
-3. Add monthly / truck-wise reports and stronger data export.
+3. Complete monthly reporting, exports and data migration.
 4. Deploy to an HTTPS host and test Android installation, offline behavior, and safe updates.
