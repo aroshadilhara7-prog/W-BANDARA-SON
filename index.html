@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b32"><meta name="description" content="W. BANDARA & SON - Iron and Scrap Business Management">
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css">
+<title>W. BANDARA & SON</title>
+</head>
+<body>
+<header class="topbar"><div class="brand-mark">WB</div><div><div class="brand">W. BANDARA & SON</div><div class="subbrand">යකඩ සහ පරණ බඩු කළමනාකරණය</div></div><span class="offline" id="saveStatus">සුරැකී ඇත</span></header>
+<main class="wrap">
+<section class="welcome"><div><p class="eyebrow">BUSINESS OVERVIEW</p><h1>ආයුබෝවන් 👋</h1><p>අද දවසේ ගනුදෙනු පහසුවෙන් කළමනාකරණය කරමු.</p></div><div class="today" id="today"></div></section>
+<section class="stats"><article class="stat"><span>අද බිල්පත්</span><strong id="billCount">0</strong></article><article class="stat"><span>අද මිලදීගැනීම්</span><strong id="purchaseTotal">රු. 0</strong></article><article class="stat"><span>රියදුරු ණය</span><strong id="debtTotal">රු. 0</strong></article></section>
+<nav class="tabs" aria-label="ප්‍රධාන මෙනුව"><button class="tab active" data-tab="bill">＋ දෛනික බිල්</button><button class="tab" data-tab="history">බිල් ඉතිහාසය</button><button class="tab" data-tab="manage">ලොරි / මිල ගණන්</button></nav>
+<section id="billPanel" class="panel">
+<div class="panel-head"><div><p class="eyebrow">DAILY SETTLEMENT</p><h2>අද බිල්පත</h2></div><span class="pill">එක් ලොරියකට එක් ගමනක්</span></div>
+<div class="grid two"><label>දිනය<input type="date" id="billDate"></label><label>ලොරිය<select id="truckSelect"></select></label></div>
+<div class="grid two"><label>රියදුරු<input id="driverName" readonly placeholder="ලොරිය තෝරන්න"></label><label>උදේ අත්තිකාරම් (රු.)<input id="advance" type="number" min="0" step="1" value="0"></label></div>
+<div class="section-title"><h3>පරණ බඩු</h3><span>කිලෝ × කිලෝ මිල</span></div>
+<div id="scrapRows"></div><button class="add-btn" id="addScrap">＋ බඩු වර්ගයක් එක් කරන්න</button>
+<div class="section-title bottle-title"><h3>බෝතල්</h3><span>වෙනම කොටසක්</span></div><div id="bottleRows"></div><button class="add-btn" id="addBottle">＋ බෝතල් වර්ගයක් එක් කරන්න</button>
+<div class="section-title"><h3>බේසම් / කොප්ප</h3><span>රියදුරුට දුන් ප්‍රමාණය</span></div><div id="basinRows" class="basins"></div>
+<div class="grid two"><label>ලොරි කුලිය (රු.)<input id="hire" type="number" min="0" value="2500"></label><label>පරණ ණයෙන් අඩු කරන මුදල (රු.)<input id="debtDeduction" type="number" min="0" value="0"></label></div>
+<div class="note">පරණ ණය ස්වයංක්‍රීයව අඩු නොවේ. අවශ්‍ය නම් පමණක් මෙහි මුදල ඇතුළත් කරන්න.</div>
+<div class="totals"><div><span>පරණ බඩු එකතුව</span><strong id="scrapTotal">රු. 0</strong></div><div><span>බෝතල් එකතුව</span><strong id="bottleTotal">රු. 0</strong></div><div><span>අත්තිකාරම් + කුලිය + බේසම්</span><strong id="issuedTotal">රු. 0</strong></div><div class="grand"><span>අද අවසන් ශේෂය</span><strong id="settlement">රු. 0</strong></div><p id="settlementHint">බිල්පතේ ගණනය මෙහි පෙන්වයි.</p></div>
+<label>සටහන (අවශ්‍ය නම්)<textarea id="billNote" rows="2" placeholder="අමතර විස්තර..."></textarea></label>
+<div class="actions"><button class="primary" id="saveBill">බිල්පත සුරකින්න</button><button class="secondary" id="resetBill">හිස් කරන්න</button></div>
+</section>
+<section id="historyPanel" class="panel hidden"><div class="panel-head"><div><p class="eyebrow">RECORDS</p><h2>බිල් ඉතිහාසය</h2></div></div><div class="grid two"><label>දිනය<input type="date" id="filterDate"></label><label>ලොරිය<select id="filterTruck"><option value="">සියලුම ලොරි</option></select></label></div><div id="historyList" class="history-list"></div></section>
+<section id="managePanel" class="panel hidden"><div class="panel-head"><div><p class="eyebrow">SETUP</p><h2>ලොරි සහ මිල ගණන්</h2></div></div>
+<div class="manage-card"><h3>ලොරි / රියදුරු</h3><div class="grid two"><label>ලොරි අංකය<input id="newTruck" placeholder="උදා: ලොරි 6"></label><label>රියදුරු නම<input id="newDriver" placeholder="රියදුරු නම"></label></div><button class="primary" id="addTruck">ලොරි එක් කරන්න</button><div id="truckList"></div></div>
+<div class="manage-card"><h3>බඩු මිල ගණන් (රු./කිලෝ)</h3><p class="muted">මෙහි වෙනස් කරන මිල අලුත් බිල්පත්වලට පමණයි. පැරණි බිල්පත් වෙනස් නොවේ.</p><div id="priceList"></div><div class="grid two"><label>අලුත් බඩු වර්ගය<input id="newItem" placeholder="බඩු නම"></label><label>මිල / කිලෝ<input id="newPrice" type="number" min="0"></label></div><label>කොටස<select id="newCategory"><option value="scrap">පරණ බඩු</option><option value="bottle">බෝතල්</option></select></label><button class="primary" id="addItem">බඩු වර්ගය එක් කරන්න</button></div>
+<div class="manage-card"><h3>බේසම් / කොප්ප මිල</h3><div id="basinPriceList"></div></div>
+</section>
+<footer>W. BANDARA & SON <span>•</span> දත්ත මෙම දුරකථනයේ සුරැකේ</footer>
+</main>
+<script src="app.js"></script>
+</body></html>
