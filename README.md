@@ -6,13 +6,13 @@
 - Premium responsive dashboard designed for Android-sized screens.
 - Dynamic truck and driver management.
 - Daily bill entry with one-bill-per-truck-per-day validation.
-- Scrap and bottle items shown in separate sections.
+- Scrap and bottle items displayed in separate sections on the form and printed bill.
 - Editable item names and per-kilogram prices; editable basin/cup prices.
 - Daily advances, truck hire, basin/cup quantities, and live settlement calculation.
 - Driver debt ledger: opening balances, new debt from daily settlements, optional bill deductions, partial repayments, and event history.
 - Driver payment tracking on each bill: paid in full, partially paid, or pending; later payments can be added with a history record.
 - Searchable bill history with itemized bill view, print / Save as PDF, and itemized WhatsApp text sharing.
-- Monthly summaries and truck-wise reports.
+- Monthly summaries and truck-wise reports, including driver payments and outstanding balances.
 - JSON backup export and restore.
 - Installable PWA manifest, app icon, and versioned offline shell cache.
 - Historical bills preserve item names and unit prices as snapshots.
@@ -28,5 +28,5 @@ The PWA cache is versioned so a newly deployed app shell can update without inte
 ## Next stages
 1. Verify settlement, debt and payment rules with sample daily bills from the business.
 2. Add secure authentication, a hosted database, audit trail, and automated backups.
-3. Complete monthly reporting, exports and data migration.
+3. Complete data export and migration safeguards.
 4. Deploy to an HTTPS host and test Android installation, offline behavior, and safe updates.
