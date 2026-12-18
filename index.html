@@ -79,6 +79,12 @@
   <div id="debtList" class="debt-list"></div>
   <div class="ledger-history"><h3>ණය ගනුදෙනු ඉතිහාසය</h3><div id="debtEvents"></div></div>
  </section>
+ <section id="reportsPanel" class="panel hidden">
+  <div class="panel-heading"><div><p class="eyebrow">MONTHLY BUSINESS REPORT</p><h2>මාසික වාර්තා</h2><p>මාසය සහ ලොරිය අනුව ගනුදෙනු එකතුව පරීක්ෂා කරන්න.</p></div></div>
+  <div class="filter-bar"><label>මාසය<input type="month" id="reportMonth"></label><label>ලොරිය<select id="reportTruck"><option value="">සියලුම ලොරි</option></select></label></div>
+  <div id="reportSummary" class="report-summary"></div>
+  <div class="report-table-wrap" id="reportTable"></div>
+ </section>
  <section id="managePanel" class="panel hidden">
   <div class="panel-heading"><div><p class="eyebrow">BUSINESS CONFIGURATION</p><h2>සැකසුම්</h2><p>ලොරි, රියදුරන් සහ මිල ගණන් කළමනාකරණය කරන්න.</p></div></div>
   <div class="settings-card"><div class="settings-title"><h3>ලොරි සහ රියදුරන්</h3><span>TRUCKS</span></div><div class="field-grid"><label>ලොරි නම / අංකය<input id="newTruck" placeholder="උදා: ලොරි 6"></label><label>රියදුරු නම<input id="newDriver" placeholder="රියදුරුගේ නම"></label></div><button class="btn-primary small-primary" id="addTruck">＋ ලොරි එක් කරන්න</button><div id="truckList"></div></div>
