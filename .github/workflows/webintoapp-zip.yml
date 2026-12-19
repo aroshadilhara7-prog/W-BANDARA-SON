@@ -22,7 +22,9 @@ jobs:
 
       - name: Build install package
         run: |
+          rm -f W-BANDARA-SON-WebIntoApp.zip
           zip -j W-BANDARA-SON-WebIntoApp.zip index.html app.js styles.css manifest.json sw.js brand-icon.svg
+          unzip -t W-BANDARA-SON-WebIntoApp.zip
           unzip -l W-BANDARA-SON-WebIntoApp.zip
 
       - name: Upload install package
