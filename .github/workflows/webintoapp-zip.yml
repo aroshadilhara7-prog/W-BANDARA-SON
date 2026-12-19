@@ -25,15 +25,22 @@ jobs:
         uses: actions/checkout@v4
       - name: Create WebIntoApp-ready ZIP
         run: |
-          mkdir -p dist
-          zip -j dist/W-BANDARA-SON-WebIntoApp.zip \
-            index.html app.js styles.css manifest.json sw.js brand-icon.svg
-          unzip -l dist/W-BANDARA-SON-WebIntoApp.zip
-          unzip -p dist/W-BANDARA-SON-WebIntoApp.zip index.html >/dev/null
+          python3 - <<'PY'
+          from zipfile import ZipFile, ZIP_DEFLATED
+          files = ['index.html', 'app.js', 'styles.css', 'manifest.json', 'sw.js', 'brand-icon.svg']
+          with ZipFile('W-BANDARA-SON-WebIntoApp.zip', 'w', ZIP_DEFLATED) as z:
+              for name in files:
+                  z.write(name, arcname=name)
+          with ZipFile('W-BANDARA-SON-WebIntoApp.zip') as z:
+              names = z.namelist()
+              assert 'index.html' in names
+              assert names[0] == 'index.html', names
+              print('\n'.join(names))
+          PY
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: W-BANDARA-SON-WebIntoApp
-          path: dist/W-BANDARA-SON-WebIntoApp.zip
+          path: W-BANDARA-SON-WebIntoApp.zip
           if-no-files-found: error
           retention-days: 30
