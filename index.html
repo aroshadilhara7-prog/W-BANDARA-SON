@@ -112,6 +112,12 @@
   </form>
   <p class="ai-footnote">AI පිළිතුරු වැරදි විය හැකියි. මුදල් ගනුදෙනුවක් තහවුරු කිරීමට පෙර ඇප් එකේ බිල්පත් පරීක්ෂා කරන්න. AI එකට දත්ත කියවිය හැකි නමුත් ඒවා වෙනස් කිරීමට නොහැකියි.</p>
  </section>
+ <div id="billModal" class="bill-modal hidden" role="dialog" aria-modal="true" aria-label="බිල්පත">
+  <div class="bill-modal-card">
+   <div class="bill-modal-head"><b>බිල්පත</b><div><button type="button" class="small-btn" id="billModalPrint">Print කරන්න</button><button type="button" class="small-btn" id="billModalClose">වසන්න ✕</button></div></div>
+   <iframe id="billPreviewFrame" title="දෛනික බිල්පත" loading="eager"></iframe>
+  </div>
+ </div>
  <footer class="app-footer"><b>W. BANDARA & SON</b><span>BUSINESS MANAGEMENT SYSTEM</span><small>දත්ත ආරක්ෂාව සඳහා නිතර Backup ලබාගන්න.</small></footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>\n<script src="app.js"></script>
