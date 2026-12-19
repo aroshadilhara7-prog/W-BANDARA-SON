@@ -1,0 +1,39 @@
+name: Build WebIntoApp ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'app.js'
+      - 'styles.css'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'brand-icon.svg'
+      - '.github/workflows/webintoapp-zip.yml'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private app source
+        uses: actions/checkout@v4
+      - name: Create WebIntoApp-ready ZIP
+        run: |
+          mkdir -p dist
+          zip -j dist/W-BANDARA-SON-WebIntoApp.zip \
+            index.html app.js styles.css manifest.json sw.js brand-icon.svg
+          unzip -l dist/W-BANDARA-SON-WebIntoApp.zip
+          unzip -p dist/W-BANDARA-SON-WebIntoApp.zip index.html >/dev/null
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: W-BANDARA-SON-WebIntoApp
+          path: dist/W-BANDARA-SON-WebIntoApp.zip
+          if-no-files-found: error
+          retention-days: 30
