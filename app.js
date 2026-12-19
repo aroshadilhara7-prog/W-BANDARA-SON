@@ -37,7 +37,45 @@ function billMessage(b){const t=b.totals,scrap=b.lines.filter(x=>x.category==="s
 function openWhatsAppText(message){const url="https://api.whatsapp.com/send?text="+encodeURIComponent(message);const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";document.body.appendChild(link);link.click();link.remove()}
 function shareBillText(b){if(!b)return;openWhatsAppText(billMessage(b))}
 async function loadPdfLibrary(){if(window.html2pdf)return true;return new Promise(resolve=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js";script.onload=()=>resolve(!!window.html2pdf);script.onerror=()=>resolve(false);document.head.appendChild(script)})}
-async function shareBillPdf(b){if(!b)return;const message=billMessage(b);let holder=null;try{if(!(await loadPdfLibrary()))throw new Error("PDF library unavailable");const parsed=new DOMParser().parseFromString(billHTML(b),"text/html"),paper=parsed.querySelector(".paper");if(!paper)throw new Error("Bill content unavailable");holder=document.createElement("div");holder.style.cssText="position:fixed;left:-12000px;top:0;width:794px;background:#fff";holder.appendChild(document.importNode(paper,true));document.body.appendChild(holder);const blob=await html2pdf().set({margin:0,filename:"W-BANDARA-Bill-"+b.date+".pdf",image:{type:"jpeg",quality:.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["avoid-all","css"]}}).from(holder.querySelector(".paper")).outputPdf("blob");holder.remove();holder=null;const file=new File([blob],"W-BANDARA-Bill-"+b.date+".pdf",{type:"application/pdf"});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:"W. BANDARA & SON බිල්පත",text:message,files:[file]});return}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);alert("PDF එක Download කළා. දැන් WhatsApp හි Attach → Document තෝරා PDF එක යවන්න.");}catch(e){if(holder)holder.remove();if(e&&e.name==="AbortError")return;console.error("PDF share failed",e);alert("PDF සකස් කිරීමට නොහැකි වුණා. අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.");}}
+async function shareBillPdf(b){
+ if(!b)return;
+ const message=billMessage(b);
+ let holder=null;
+ try{
+  if(!(await loadPdfLibrary()))throw new Error("PDF library unavailable");
+  const parsed=new DOMParser().parseFromString(billHTML(b),"text/html");
+  const paper=parsed.querySelector(".paper");
+  if(!paper)throw new Error("Bill content unavailable");
+  holder=document.createElement("div");
+  holder.style.cssText="position:fixed;left:-12000px;top:0;width:794px;background:#fff";
+  holder.appendChild(document.importNode(paper,true));
+  document.body.appendChild(holder);
+  const canvas=await html2pdf().set({html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false}}).from(holder.querySelector(".paper")).toCanvas().get("canvas");
+  const JsPDF=window.jspdf&&window.jspdf.jsPDF||window.jsPDF;
+  if(!JsPDF)throw new Error("PDF engine unavailable");
+  const pdf=new JsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  const pageW=210,pageH=297,margin=7;
+  const fit=Math.min((pageW-margin*2)/canvas.width,(pageH-margin*2)/canvas.height);
+  const width=canvas.width*fit,height=canvas.height*fit;
+  pdf.addImage(canvas.toDataURL("image/jpeg",.98),"JPEG",(pageW-width)/2,(pageH-height)/2,width,height);
+  const blob=pdf.output("blob");
+  holder.remove();holder=null;
+  const file=new File([blob],"W-BANDARA-Bill-"+b.date+".pdf",{type:"application/pdf"});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({title:"W. BANDARA & SON බිල්පත",text:message,files:[file]});
+   return;
+  }
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  alert("PDF එක එකම A4 පිටුවකින් Download කළා. දැන් WhatsApp හි Attach → Document තෝරා PDF එක යවන්න.");
+ }catch(e){
+  if(holder)holder.remove();
+  if(e&&e.name==="AbortError")return;
+  console.error("PDF share failed",e);
+  alert("PDF සකස් කිරීමට නොහැකි වුණා. අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.");
+ }
+}
 function showBill(b){if(!b)return;const modal=$("billModal"),frame=$("billPreviewFrame");frame.srcdoc=billHTML(b);modal.classList.remove("hidden");$("billModalClose").onclick=()=>{modal.classList.add("hidden");frame.srcdoc=""};$("billModalPrint").onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch(e){alert("මෙම App එකේ Print පහසුකම නොමැති නම් Browser මෙනුවෙන් Print / Save as PDF තෝරන්න.")}}}
 function printBill(b){if(!b)return;const modal=$("billModal"),frame=$("billPreviewFrame");modal.classList.remove("hidden");frame.onload=()=>{setTimeout(()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch(e){alert("Print පහසුකම නොමැති නම් බිල්පතේ ඉහළ ඇති Print බොත්තම හෝ Browser මෙනුව භාවිත කරන්න.")}},350)};frame.srcdoc=billHTML(b)}
 
