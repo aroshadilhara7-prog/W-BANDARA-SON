@@ -40,9 +40,73 @@ function recordOpeningDebt(id){const t=db.trucks.find(x=>x.id===id);if(!t)return
 function recordPayment(id){const t=db.trucks.find(x=>x.id===id),balance=outstanding(id);if(!t||balance<=0)return;const val=prompt(t.name+" — දැනට ණය "+money(balance)+"\nඅද ලැබුණු මුදල ඇතුළත් කරන්න",String(balance));if(val===null)return;if(val.trim()===""||!Number.isFinite(+val)||+val<=0||+val>balance){alert("ගෙවීම ධන මුදලක් විය යුතු අතර ණය ශේෂය "+money(balance)+" ඉක්මවිය නොහැකියි.");return}const amount=+val;db.debts[id]=balance-amount;addDebtEvent(id,t.name,t.driver,"payment",amount,db.debts[id],null,"රියදුරුගෙන් ලැබුණු ණය ගෙවීම");if(persist()){drawDebts();renderDashboard();alert("ණය ගෙවීම සටහන් කළා. ඉතිරි ණය "+money(db.debts[id]))}}
 function renderDashboard(){const day=todayISO(),bills=db.bills.filter(b=>b.date===day);$("billCount").textContent=bills.length;$("purchaseTotal").textContent=money(bills.reduce((s,b)=>s+(b.totals.scrap||0)+(b.totals.bottle||0),0));$("debtTotal").textContent=money(db.trucks.reduce((s,t)=>s+outstanding(t.id),0))}
 function renderReports(){const month=$("reportMonth").value,truckId=$("reportTruck").value;const rows=db.bills.filter(b=>(!month||b.date.startsWith(month))&&(!truckId||b.truckId===truckId));const sum=(fn)=>rows.reduce((v,b)=>v+(Number(fn(b))||0),0);const purchases=sum(b=>(b.totals.scrap||0)+(b.totals.bottle||0)),advances=sum(b=>b.advance),hire=sum(b=>b.hire),basins=sum(b=>b.totals.basin||0),deductions=sum(b=>b.debtDeduction||0),payable=sum(b=>Math.max(0,b.totals.finalNet||0)),newDebt=sum(b=>Math.max(0,-(b.totals.baseNet||0)));$("reportSummary").innerHTML=[["බිල්පත්",rows.length],["මිලදීගැනීම්",money(purchases)],["අත්තිකාරම්",money(advances)],["ලොරි කුලිය",money(hire)],["බේසම් / කොප්ප",money(basins)],["රියදුරුට ගෙවිය යුතු (මුළු)",money(payable)],["අලුතින් ඇති වූ ණය",money(newDebt)],["පරණ ණයෙන් අඩු කළ",money(deductions)],["රියදුරුට ගෙවා ඇති",money(sum(b=>b.paidAmount||0))],["රියදුරුට ඉතිරි ගෙවීම්",money(sum(b=>b.dueToDriver??Math.max(0,b.totals.finalNet||0)))]].map(x=>'<div class="report-metric"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");const groups=db.trucks.filter(t=>!truckId||t.id===truckId).map(t=>{const bs=rows.filter(b=>b.truckId===t.id);return{t,bs,purchase:bs.reduce((n,b)=>n+(b.totals.scrap||0)+(b.totals.bottle||0),0),advance:bs.reduce((n,b)=>n+b.advance,0),hire:bs.reduce((n,b)=>n+b.hire,0),basin:bs.reduce((n,b)=>n+(b.totals.basin||0),0),payable:bs.reduce((n,b)=>n+Math.max(0,b.totals.finalNet||0),0),debt:bs.reduce((n,b)=>n+Math.max(0,-(b.totals.baseNet||0)),0),paid:bs.reduce((n,b)=>n+(b.paidAmount||0),0),due:bs.reduce((n,b)=>n+(b.dueToDriver??Math.max(0,b.totals.finalNet||0)),0)}});$("reportTable").innerHTML=groups.length?'<div class="report-table-scroll"><table class="report-table"><thead><tr><th>ලොරිය / රියදුරු</th><th>බිල්</th><th>මිලදීගැනීම්</th><th>අත්තිකාරම්</th><th>කුලිය</th><th>බේසම්</th><th>ගෙවිය යුතු</th><th>ගෙවූ</th><th>ඉතිරි ගෙවීම්</th><th>අලුත් ණය</th></tr></thead><tbody>'+groups.map(g=>'<tr><td><b>'+escapeHTML(g.t.name)+'</b><small>'+escapeHTML(g.t.driver||"—")+'</small></td><td>'+g.bs.length+'</td><td>'+money(g.purchase)+'</td><td>'+money(g.advance)+'</td><td>'+money(g.hire)+'</td><td>'+money(g.basin)+'</td><td>'+money(g.payable)+'</td><td>'+money(g.paid)+'</td><td>'+money(g.due)+'</td><td>'+money(g.debt)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty-state">මෙම කාලයට වාර්තා නැහැ.</div>'}
-function switchTab(tab){document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));["bill","history","debts","reports","manage"].forEach(k=>$(k+"Panel").classList.toggle("hidden",k!==tab));if(tab==="history")renderHistory();if(tab==="debts")drawDebts();if(tab==="reports")renderReports();if(tab==="manage"){drawTrucks();drawPrices()}}
+function switchTab(tab){document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));["bill","history","debts","reports","manage","ai"].forEach(k=>$(k+"Panel").classList.toggle("hidden",k!==tab));if(tab==="history")renderHistory();if(tab==="debts")drawDebts();if(tab==="reports")renderReports();if(tab==="manage"){drawTrucks();drawPrices()}if(tab==="ai")$("aiInput").focus()}
 function exportBackup(){const blob=new Blob([JSON.stringify({app:"W-BANDARA-SON",exportedAt:new Date().toISOString(),data:db},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="W-BANDARA-SON-backup-"+todayISO()+".json";a.click();URL.revokeObjectURL(url)}
 function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result),incoming=parsed.data||parsed;if(!Array.isArray(incoming.trucks)||!Array.isArray(incoming.items)||!Array.isArray(incoming.bills)||!incoming.debts||!Array.isArray(incoming.debtEvents))throw new Error("Invalid backup");if(!confirm("Backup එකේ දත්ත දැනට ඇති සියලුම දත්ත වෙනුවට යොදන්නද? පළමුව දැනට ඇති දත්ත Backup කරගන්න."))return;db={version:2,...incoming};db.billPayments=Array.isArray(db.billPayments)?db.billPayments:[];if(persist()){drawTrucks();drawBasins();drawPrices();renderDashboard();renderHistory();drawDebts();alert("Backup දත්ත සාර්ථකව ඇතුළත් කළා.")}}catch(e){alert("මෙය වලංගු W. BANDARA & SON Backup ගොනුවක් නොවේ.")}};reader.readAsText(file)}
+
+const AI_ENDPOINT="https://wbson-ai.aroshadilhara7.workers.dev/chat";
+let aiHistory=[];
+function buildAIContext(){
+ const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,20).map(b=>({
+  date:b.date,truck:b.truckName,
+  items:(b.lines||[]).map(x=>({item:x.name,kg:x.qty,unitPrice:x.price,total:x.amount})),
+  bottles:(b.basinLines||[]).map(x=>({item:x.name,count:x.qty,unitPrice:x.price,total:x.amount})),
+  scrapTotal:b.totals?.scrap||0,bottleTotal:b.totals?.bottle||0,
+  basinTotal:b.totals?.basin||0,advance:b.advance||0,truckHire:b.hire||0,
+  oldDebtDeduction:b.debtDeduction||0,paid:b.paidAmount||0,
+  driverDue:b.dueToDriver??Math.max(0,b.totals?.finalNet||0),
+  finalBalance:b.totals?.finalNet||0
+ }));
+ return {
+  business:"W-BANDARA & SON",
+  generatedAt:new Date().toISOString(),
+  note:"මෙය ඇප් එකේ දැනට ඇති දත්තවල සාරාංශයකි. ලාභය/විකුණුම් දත්ත ඇප් එකේ නොමැති නිසා ඒවා අනුමාන නොකරන්න.",
+  trucks:db.trucks.map(t=>({truck:t.name,outstandingDebt:outstanding(t.id)})),
+  totalOutstandingDebt:db.trucks.reduce((s,t)=>s+outstanding(t.id),0),
+  currentItemPrices:db.items.map(i=>({item:i.name,category:i.category==="bottle"?"බෝතල්":"පරණ බඩු",pricePerKg:i.price})),
+  basinCupPrices:db.basins.map(b=>({item:b.name,priceEach:b.price})),
+  billCount:db.bills.length,
+  recentBills:recent
+ };
+}
+function addAIMessage(content,role){
+ const el=document.createElement("div");
+ el.className="ai-bubble "+(role==="user"?"user":"assistant");
+ el.textContent=content;
+ $("aiMessages").appendChild(el);
+ $("aiMessages").scrollTop=$("aiMessages").scrollHeight;
+ return el;
+}
+async function sendAIMessage(event){
+ event.preventDefault();
+ const input=$("aiInput"),message=input.value.trim();
+ if(!message)return;
+ addAIMessage(message,"user");
+ input.value="";
+ $("aiSend").disabled=true;
+ const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
+ try{
+  const response=await fetch(AI_ENDPOINT,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message,history:aiHistory.slice(-10),context:buildAIContext()})
+  });
+  let data={};
+  try{data=await response.json()}catch(_){}
+  if(!response.ok||!data.answer)throw new Error(data.error||"AI සේවාවෙන් පිළිතුරක් ලැබුණේ නැහැ.");
+  waiting.textContent=data.answer;
+  aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});
+  aiHistory=aiHistory.slice(-10);
+ }catch(error){
+  waiting.textContent="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\nඅන්තර්ජාල සම්බන්ධතාවය සහ AI සේවාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.";
+ }finally{
+  $("aiSend").disabled=false;
+  input.focus();
+  $("aiMessages").scrollTop=$("aiMessages").scrollHeight;
+ }
+}
+$("aiForm").addEventListener("submit",sendAIMessage);
+
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("truckSelect").addEventListener("change",()=>{$("driverName").value=truck()?.driver||"";calculate()});
 $("driverName").addEventListener("input",()=>{const t=truck();if(t)t.driver=$("driverName").value});
