@@ -14,7 +14,7 @@ on:
       - '.github/workflows/webintoapp-zip.yml'
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
@@ -37,6 +37,15 @@ jobs:
               assert names[0] == 'index.html', names
               print('\n'.join(names))
           PY
+      - name: Update ZIP in repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add W-BANDARA-SON-WebIntoApp.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Build latest WebIntoApp ZIP"
+            git push
+          fi
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
