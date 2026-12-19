@@ -47,16 +47,19 @@ function importBackup(file){const reader=new FileReader();reader.onload=()=>{try
 const AI_ENDPOINT="https://wbson-ai.aroshadilhara7.workers.dev/chat";
 let aiHistory=[];
 function buildAIContext(){
- const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,20).map(b=>({
-  date:b.date,truck:b.truckName,
-  items:(b.lines||[]).map(x=>({item:x.name,kg:x.qty,unitPrice:x.price,total:x.amount})),
-  bottles:(b.basinLines||[]).map(x=>({item:x.name,count:x.qty,unitPrice:x.price,total:x.amount})),
-  scrapTotal:b.totals?.scrap||0,bottleTotal:b.totals?.bottle||0,
-  basinTotal:b.totals?.basin||0,advance:b.advance||0,truckHire:b.hire||0,
-  oldDebtDeduction:b.debtDeduction||0,paid:b.paidAmount||0,
-  driverDue:b.dueToDriver??Math.max(0,b.totals?.finalNet||0),
-  finalBalance:b.totals?.finalNet||0
- }));
+ const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,20).map(b=>{
+  const lines=Array.isArray(b.lines)?b.lines:[];
+  return {
+   date:b.date,truck:b.truckName,driver:b.driver,
+   scrapItems:lines.filter(x=>x.category==="scrap").map(x=>({item:x.name,kg:x.qty,unitPrice:x.price,total:x.amount})),
+   bottleItems:lines.filter(x=>x.category==="bottle").map(x=>({item:x.name,kg:x.qty,unitPrice:x.price,total:x.amount})),
+   basinItems:(b.basinLines||[]).map(x=>({item:x.name,count:x.qty,unitPrice:x.price,total:x.amount})),
+   scrapTotal:b.totals?.scrap||0,bottleTotal:b.totals?.bottle||0,
+   basinTotal:b.totals?.basin||0,advance:b.advance||0,truckHire:b.hire||0,
+   oldDebtDeduction:b.debtDeduction||0,paid:b.paidAmount||0,
+   driverDue:b.dueToDriver??0,finalBalance:b.totals?.finalNet||0
+  };
+ });
  return {
   business:"W-BANDARA & SON",
   generatedAt:new Date().toISOString(),
