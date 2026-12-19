@@ -26,7 +26,7 @@ jobs:
           with ZipFile('W-BANDARA-SON-App-Package.zip', 'w', ZIP_DEFLATED) as z:
               for name in files:
                   z.write(name, arcname=name)
-          with ZipFile('W-BANDARA-SON-WebIntoApp.zip') as z:
+          with ZipFile('W-BANDARA-SON-App-Package.zip') as z:
               names = z.namelist()
               assert 'index.html' in names
               assert names[0] == 'index.html', names
@@ -36,6 +36,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: W-BANDARA-SON-App-Package
-          path: W-BANDARA-SON-WebIntoApp.zip
+          path: W-BANDARA-SON-App-Package.zip
           if-no-files-found: error
           retention-days: 30
