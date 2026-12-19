@@ -1,4 +1,4 @@
-name: Build W-BANDARA Android App Package
+name: Build WebIntoApp ZIP
 
 on:
   workflow_dispatch:
@@ -11,31 +11,24 @@ on:
       - 'manifest.json'
       - 'sw.js'
       - 'brand-icon.svg'
+      - '.github/workflows/webintoapp-zip.yml'
 
 jobs:
   package:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout private app source
+      - name: Checkout app
         uses: actions/checkout@v4
-      - name: Package the updated Android app source
+
+      - name: Build install package
         run: |
-          python3 - <<'PY'
-          from zipfile import ZipFile, ZIP_DEFLATED
-          files = ['index.html', 'app.js', 'styles.css', 'manifest.json', 'sw.js', 'brand-icon.svg']
-          with ZipFile('W-BANDARA-SON-App-Package.zip', 'w', ZIP_DEFLATED) as z:
-              for name in files:
-                  z.write(name, arcname=name)
-          with ZipFile('W-BANDARA-SON-App-Package.zip') as z:
-              names = z.namelist()
-              assert 'index.html' in names
-              assert names[0] == 'index.html', names
-              print('\n'.join(names))
-          PY
-      - name: Upload ZIP artifact
+          zip -j W-BANDARA-SON-WebIntoApp.zip index.html app.js styles.css manifest.json sw.js brand-icon.svg
+          unzip -l W-BANDARA-SON-WebIntoApp.zip
+
+      - name: Upload install package
         uses: actions/upload-artifact@v4
         with:
-          name: W-BANDARA-SON-App-Package
-          path: W-BANDARA-SON-App-Package.zip
+          name: W-BANDARA-SON-WebIntoApp
+          path: W-BANDARA-SON-WebIntoApp.zip
           if-no-files-found: error
           retention-days: 30
