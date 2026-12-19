@@ -1,4 +1,4 @@
-name: Build WebIntoApp ZIP
+name: Build W-BANDARA Android App Package
 
 on:
   workflow_dispatch:
@@ -11,11 +11,6 @@ on:
       - 'manifest.json'
       - 'sw.js'
       - 'brand-icon.svg'
-      - '.github/workflows/webintoapp-zip.yml'
-
-permissions:
-  contents: write
-  actions: write
 
 jobs:
   package:
@@ -23,12 +18,12 @@ jobs:
     steps:
       - name: Checkout private app source
         uses: actions/checkout@v4
-      - name: Create WebIntoApp-ready ZIP
+      - name: Package the updated Android app source
         run: |
           python3 - <<'PY'
           from zipfile import ZipFile, ZIP_DEFLATED
           files = ['index.html', 'app.js', 'styles.css', 'manifest.json', 'sw.js', 'brand-icon.svg']
-          with ZipFile('W-BANDARA-SON-WebIntoApp.zip', 'w', ZIP_DEFLATED) as z:
+          with ZipFile('W-BANDARA-SON-App-Package.zip', 'w', ZIP_DEFLATED) as z:
               for name in files:
                   z.write(name, arcname=name)
           with ZipFile('W-BANDARA-SON-WebIntoApp.zip') as z:
@@ -37,19 +32,10 @@ jobs:
               assert names[0] == 'index.html', names
               print('\n'.join(names))
           PY
-      - name: Update ZIP in repository
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add W-BANDARA-SON-WebIntoApp.zip
-          if ! git diff --cached --quiet; then
-            git commit -m "Build latest WebIntoApp ZIP"
-            git push
-          fi
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: W-BANDARA-SON-WebIntoApp
+          name: W-BANDARA-SON-App-Package
           path: W-BANDARA-SON-WebIntoApp.zip
           if-no-files-found: error
           retention-days: 30
