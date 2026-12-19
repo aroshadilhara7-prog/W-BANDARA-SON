@@ -27,6 +27,7 @@
   <button class="nav-btn" data-tab="debts"><span>◷</span> ණය පොත</button>
   <button class="nav-btn" data-tab="reports"><span>▥</span> වාර්තා</button>
   <button class="nav-btn" data-tab="manage"><span>⚙</span> සැකසුම්</button>
+  <button class="nav-btn" data-tab="ai"><span>✦</span> AI සහායකයා</button>
  </nav>
  <section id="billPanel" class="panel">
   <div class="panel-heading"><div><p class="eyebrow">DAILY PURCHASE ENTRY</p><h2>දෛනික බිල්පත</h2><p>එක් ලොරියකට එක් දෛනික ගමනක් ලෙස සටහන් කරන්න.</p></div><span class="step-tag">01 / BILL</span></div>
@@ -94,6 +95,16 @@
   <div class="settings-card"><div class="settings-title"><h3>බඩු මිල ගණන්</h3><span>PRICE LIST</span></div><p class="muted">මිල වෙනස් කළ විට එය අලුත් බිල්පත්වලට පමණක් බලපායි.</p><div id="priceList"></div><div class="field-grid"><label>බඩු වර්ගය<input id="newItem" placeholder="බඩු නම"></label><label>කිලෝ මිල (රු.)<input id="newPrice" type="number" min="0" inputmode="decimal"></label></div><label>කොටස<select id="newCategory"><option value="scrap">පරණ බඩු</option><option value="bottle">බෝතල්</option></select></label><button class="btn-primary small-primary" id="addItem">＋ බඩු වර්ගය එක් කරන්න</button></div>
   <div class="settings-card"><div class="settings-title"><h3>බේසම් / කොප්ප මිල</h3><span>BASIN & CUPS</span></div><div id="basinPriceList"></div></div>
   <div class="settings-card backup-card"><div class="settings-title"><h3>දත්ත ආරක්ෂාව</h3><span>BACKUP</span></div><p class="muted">දැනට දත්ත මෙම Browser එකේ සුරැකේ. නිතර Backup ගොනුවක් බාගත කර ආරක්ෂිත තැනක තබාගන්න.</p><div class="backup-actions"><button class="btn-light" id="exportBtn">Backup බාගන්න</button><label class="import-label">Backup නැවත ඇතුළත් කරන්න<input type="file" id="importFile" accept="application/json"></label></div></div>
+ </section>
+ <section id="aiPanel" class="panel hidden">
+  <div class="panel-heading"><div><p class="eyebrow">W-BANDARA AI ASSISTANT</p><h2>ව්‍යාපාරික AI සහායකයා</h2><p>ඔබේ ඇප් එකේ ව්‍යාපාරික සාරාංශ දත්ත සමඟ ප්‍රශ්න අහන්න.</p></div><span class="step-tag">AI</span></div>
+  <div class="ai-privacy-note">ඔබ පණිවිඩයක් යවන විට බිල්පත් සාරාංශ, බඩු මිල සහ ණය ශේෂ වැනි අවශ්‍ය ව්‍යාපාරික දත්ත AI සේවාවට යවනු ලැබේ. රියදුරන්ගේ නම් හෝ සම්පූර්ණ දත්ත ගබඩාව යවන්නේ නැහැ.</div>
+  <div id="aiMessages" class="ai-messages" aria-live="polite"><div class="ai-bubble assistant">ආයුබෝවන්! මම W-BANDARA AI. ඔබේ බිල්පත්, ණය, බඩු මිල සහ ව්‍යාපාරික ගණනයන් ගැන මගෙන් අහන්න.</div></div>
+  <form id="aiForm" class="ai-form">
+   <textarea id="aiInput" rows="2" maxlength="2000" placeholder="උදා: අද බිල්පත්වල මිලදීගැනීම් එකතුව කීයද?" aria-label="AI වෙත පණිවිඩය"></textarea>
+   <button class="btn-primary" id="aiSend" type="submit">පණිවිඩය යවන්න →</button>
+  </form>
+  <p class="ai-footnote">AI පිළිතුරු වැරදි විය හැකියි. මුදල් ගනුදෙනුවක් තහවුරු කිරීමට පෙර ඇප් එකේ බිල්පත් පරීක්ෂා කරන්න. AI එකට දත්ත කියවිය හැකි නමුත් ඒවා වෙනස් කිරීමට නොහැකියි.</p>
  </section>
  <footer class="app-footer"><b>W. BANDARA & SON</b><span>BUSINESS MANAGEMENT SYSTEM</span><small>දත්ත ආරක්ෂාව සඳහා නිතර Backup ලබාගන්න.</small></footer>
 </main>
