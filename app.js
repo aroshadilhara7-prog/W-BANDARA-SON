@@ -44,6 +44,8 @@ function exportBackup(){const blob=new Blob([JSON.stringify({app:"W-BANDARA-SON"
 function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result),incoming=parsed.data||parsed;if(!Array.isArray(incoming.trucks)||!Array.isArray(incoming.items)||!Array.isArray(incoming.bills)||!incoming.debts||!Array.isArray(incoming.debtEvents))throw new Error("Invalid backup");if(!confirm("Backup එකේ දත්ත දැනට ඇති සියලුම දත්ත වෙනුවට යොදන්නද? පළමුව දැනට ඇති දත්ත Backup කරගන්න."))return;db={version:2,...incoming};db.billPayments=Array.isArray(db.billPayments)?db.billPayments:[];if(persist()){drawTrucks();drawBasins();drawPrices();renderDashboard();renderHistory();drawDebts();alert("Backup දත්ත සාර්ථකව ඇතුළත් කළා.")}}catch(e){alert("මෙය වලංගු W. BANDARA & SON Backup ගොනුවක් නොවේ.")}};reader.readAsText(file)}
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("truckSelect").addEventListener("change",()=>{$("driverName").value=truck()?.driver||"";calculate()});
+$("driverName").addEventListener("input",()=>{const t=truck();if(t)t.driver=$("driverName").value});
+$("driverName").addEventListener("change",()=>{const t=truck();if(t){t.driver=$("driverName").value.trim();persist();drawTrucks();drawDebts()}});
 ["advance","hire","debtDeduction","paidAmount"].forEach(id=>$(id).addEventListener("input",calculate));
 $("addScrap").onclick=()=>addItemRow("scrap");$("addBottle").onclick=()=>addItemRow("bottle");$("saveBill").onclick=saveBill;
 $("resetBill").onclick=()=>{if(confirm("දැනට ඇතුළත් කළ බිල් විස්තර හිස් කරන්නද?"))resetBillForm()};
