@@ -51,7 +51,110 @@ function exportBackup(){const blob=new Blob([JSON.stringify({app:"W-BANDARA-SON"
 function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result),incoming=parsed.data||parsed;if(!Array.isArray(incoming.trucks)||!Array.isArray(incoming.items)||!Array.isArray(incoming.bills)||!incoming.debts||!Array.isArray(incoming.debtEvents))throw new Error("Invalid backup");if(!confirm("Backup එකේ දත්ත දැනට ඇති සියලුම දත්ත වෙනුවට යොදන්නද? පළමුව දැනට ඇති දත්ත Backup කරගන්න."))return;db={version:2,...incoming};db.billPayments=Array.isArray(db.billPayments)?db.billPayments:[];if(persist()){drawTrucks();drawBasins();drawPrices();renderDashboard();renderHistory();drawDebts();alert("Backup දත්ත සාර්ථකව ඇතුළත් කළා.")}}catch(e){alert("මෙය වලංගු W. BANDARA & SON Backup ගොනුවක් නොවේ.")}};reader.readAsText(file)}
 
 const AI_ENDPOINT="https://wbson-ai.aroshadilhara7.workers.dev/chat";
+const TTS_ENDPOINT="https://wbson-tts.aroshadilhara7.workers.dev/generate";
 let aiHistory=[];
+let aiBillMode=false,aiSpeakEnabled=false,aiVoiceCallMode=false,aiVoiceBusy=false,aiRecognition=null;
+function preferredSinhalaVoice(){
+ if(!("speechSynthesis"in window))return null;
+ const voices=window.speechSynthesis.getVoices()||[];
+ const si=voices.filter(v=>/^si(?:-|$)/i.test(v.lang||""));
+ const female=si.find(v=>/female|woman|girl|samantha|zira|heera|priya|kavya/i.test(v.name||""));
+ return female||si[0]||null;
+}
+function stopAIListening(){if(aiRecognition){try{aiRecognition.onend=null;aiRecognition.stop()}catch(_){}aiRecognition=null}}
+function startAIListening(){
+ if(!aiVoiceCallMode||aiVoiceBusy||document.hidden)return;
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){addAIMessage("මේ App/Browser එකේ ස්වයංක්‍රීය හඬ හඳුනාගැනීම සහාය නැහැ. Chrome භාවිතා කරලා බලන්න.","assistant");stopAIVoiceCall();return}
+ stopAIListening();const r=new R();aiRecognition=r;r.lang="si-LK";r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
+ r.onresult=e=>{const spoken=String(e.results?.[e.results.length-1]?.[0]?.transcript||"").trim();if(!spoken)return;aiVoiceBusy=true;stopAIListening();$("aiInput").value=spoken;sendAIMessage({preventDefault(){}})};
+ r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){addAIMessage("මයික්‍රෆෝන අවසරය ලබා දෙන්න. එවිට කතාබහ ආරම්භ කරන්න පුළුවන්.","assistant");stopAIVoiceCall()}else if(e.error!=="no-speech"&&e.error!=="aborted")addAIMessage("හඬ අහගැනීමේ ගැටලුවක්: "+e.error,"assistant")};
+ r.onend=()=>{if(aiRecognition===r)aiRecognition=null;if(aiVoiceCallMode&&!aiVoiceBusy)setTimeout(startAIListening,450)};
+ try{r.start()}catch(e){if(aiRecognition===r)aiRecognition=null;if(aiVoiceCallMode){addAIMessage("මයික්‍රෆෝනය ආරම්භ කළ නොහැකියි. අවසර පරීක්ෂා කරන්න.","assistant");stopAIVoiceCall()}}
+}
+let aiVoiceAudio=null,aiVoiceObjectUrl=null,aiSpeakSequence=0;
+function stopAIAudio(){
+ aiSpeakSequence++;
+ if(aiVoiceAudio){aiVoiceAudio.pause();aiVoiceAudio.removeAttribute("src");aiVoiceAudio.load();aiVoiceAudio=null}
+ if(aiVoiceObjectUrl){URL.revokeObjectURL(aiVoiceObjectUrl);aiVoiceObjectUrl=null}
+}
+function speakAIFallback(text,onDone,sequence){
+ if(sequence!==aiSpeakSequence)return;
+ if(!("speechSynthesis"in window)){if(onDone)onDone();return}
+ const u=new SpeechSynthesisUtterance(String(text||""));u.lang="si-LK";u.rate=.9;u.pitch=1.08;
+ const voice=preferredSinhalaVoice();if(voice)u.voice=voice;
+ let finished=false;
+ const done=()=>{if(finished||sequence!==aiSpeakSequence)return;finished=true;if(onDone)onDone()};
+ u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);
+}
+async function speakAI(text,onDone){
+ if(!aiVoiceCallMode&&!aiSpeakEnabled){if(onDone)onDone();return}
+ const sequence=++aiSpeakSequence;
+ if("speechSynthesis"in window)window.speechSynthesis.cancel();
+ if(aiVoiceAudio){aiVoiceAudio.pause();aiVoiceAudio=null}
+ if(aiVoiceObjectUrl){URL.revokeObjectURL(aiVoiceObjectUrl);aiVoiceObjectUrl=null}
+ try{
+  const voice=$("aiVoiceSelect")?.value==="F2"?"F2":"F1";
+  const response=await fetch(TTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(text||""),voice})});
+  if(!response.ok){let detail="";try{const e=await response.json();detail=e.error||""}catch(_){}throw new Error(detail||"TTS server "+response.status)}
+  const blob=await response.blob();
+  if(!blob.size)throw new Error("හිස් හඬ ගොනුවක් ලැබුණා.");
+  if(sequence!==aiSpeakSequence)return;
+  const audio=new Audio(URL.createObjectURL(blob));
+  aiVoiceAudio=audio;aiVoiceObjectUrl=audio.src;
+  let finished=false;
+  const done=()=>{if(finished||sequence!==aiSpeakSequence)return;finished=true;if(aiVoiceObjectUrl){URL.revokeObjectURL(aiVoiceObjectUrl);aiVoiceObjectUrl=null}aiVoiceAudio=null;if(onDone)onDone()};
+  audio.onended=done;
+  audio.onerror=()=>{if(sequence!==aiSpeakSequence)return;addAIMessage("නව සිංහල හඬ ධාවනය කළ නොහැකි වුණා. දුරකථනයේ සාමාන්‍ය හඬ භාවිතා කරනවා.","assistant");stopAIAudio();speakAIFallback(text,onDone,aiSpeakSequence)};
+  await audio.play();
+ }catch(error){
+  if(sequence!==aiSpeakSequence)return;
+  addAIMessage("SinhalaVITS හඬ සම්බන්ධතාවයේ ගැටලුවක්. සාමාන්‍ය හඬ භාවිතා කරනවා.","assistant");
+  speakAIFallback(text,onDone,sequence);
+ }
+}
+function stopAIVoiceCall(){
+ aiVoiceCallMode=false;aiVoiceBusy=false;stopAIListening();if("speechSynthesis"in window)window.speechSynthesis.cancel();stopAIAudio();
+ const b=$("aiVoiceCall");if(b){b.classList.remove("active");b.textContent="📞 AI එක්ක කතා කරන්න"}
+}
+function toggleAIVoiceCall(){
+ if(aiVoiceCallMode){stopAIVoiceCall();addAIMessage("කතාබහ නතර කළා.","assistant");return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R||!("speechSynthesis"in window)){addAIMessage("මෙම App/Browser එකේ මයික්‍රෆෝන හෝ හඬ පිළිතුරු පහසුකම නැහැ. Android Chrome එකෙන් උත්සාහ කරන්න.","assistant");return}
+ aiVoiceCallMode=true;aiVoiceBusy=true;const b=$("aiVoiceCall");b.classList.add("active");b.textContent="⏹ කතාබහ නවත්වන්න";
+ const hello="ආයුබෝවන්! කියන්නකෝ, මම අහගෙන ඉන්නේ. බිල්පත්, බඩු මිල, ලොරි ගිණුම් ගැන ඕන දෙයක් අහන්න.";addAIMessage(hello,"assistant");
+ speakAI(hello,()=>{aiVoiceBusy=false;startAIListening()});
+}
+function parseAIDraft(answer){const raw=String(answer||"").replace(/```(?:json)?/gi,"").trim(),first=raw.indexOf("{"),last=raw.lastIndexOf("}");if(first<0||last<=first)throw new Error("AI පිළිතුරෙන් බිල් දත්ත හඳුනාගත නොහැකි වුණා. නැවත කියන්න.");return JSON.parse(raw.slice(first,last+1))}
+function normalizeAIDraft(d){
+ if(d.missing&&d.missing.length)throw new Error("තව විස්තර අවශ්‍යයි: "+d.missing.join(", "));
+ const tn=String(d.truck||d.truckName||"").trim(),t=db.trucks.find(x=>x.name.trim().toLowerCase()===tn.toLowerCase());
+ if(!t)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ. සැකසුම්වල ඇති නිවැරදි ලොරි අංකය කියන්න.");
+ if(!Array.isArray(d.items)||!d.items.length)throw new Error("බඩු වර්ගය සහ කිලෝ ප්‍රමාණය අවශ්‍යයි.");
+ const items=d.items.map(x=>{const n=String(x.name||x.item||"").trim(),i=db.items.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),kg=Number(x.kg??x.qty??x.quantity);if(!i)throw new Error("“"+n+"” බඩු වර්ගය මිල ලැයිස්තුවේ නැහැ.");if(!Number.isFinite(kg)||kg<=0)throw new Error("“"+n+"” සඳහා නිවැරදි කිලෝ ප්‍රමාණය කියන්න.");return{item:i,kg}});
+ const basins=(Array.isArray(d.basins)?d.basins:[]).map(x=>{const n=String(x.name||x.item||"").trim(),b=db.basins.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),count=Number(x.count??x.qty??x.quantity);if(!b)throw new Error("“"+n+"” බේසම්/කොප්ප වර්ගය හඳුනාගන්න බැහැ.");if(!Number.isFinite(count)||count<0)throw new Error("බේසම්/කොප්ප ගණන නිවැරදි නැහැ.");return{basin:b,count}});
+ const date=String(d.date||todayISO());if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("බිල් දිනය නිවැරදි නැහැ.");
+ if(db.bills.some(b=>b.date===date&&b.truckId===t.id))throw new Error("මෙම ලොරියට මේ දිනයේ බිල්පතක් දැනටමත් තිබෙනවා.");
+ const num=(k,f=0)=>{const n=Number(d[k]??f);if(!Number.isFinite(n)||n<0)throw new Error("මුදල් අගයක් නිවැරදි නැහැ: "+k);return n};
+ return{truck:t,date,items,basins,advance:num("advance"),hire:num("hire",Number($("hire").value)||0),debtDeduction:num("debtDeduction"),paidAmount:num("paidAmount"),note:String(d.note||"")};
+}
+function showAIDraftPreview(n){
+ const goods=n.items.reduce((s,x)=>s+x.kg*x.item.price,0),basin=n.basins.reduce((s,x)=>s+x.count*x.basin.price,0);
+ const net=goods-basin-n.advance-n.hire,maxDed=Math.min(Math.max(0,net),outstanding(n.truck.id));
+ const rows=n.items.map(x=>x.item.name+" — "+x.kg+" kg × "+money(x.item.price)+"/kg = "+money(x.kg*x.item.price));
+ n.basins.forEach(x=>rows.push(x.basin.name+" — "+x.count+" × "+money(x.basin.price)));
+ rows.push("බඩු එකතුව: "+money(goods),"බේසම්/කොප්ප: "+money(basin),"අත්තිකාරම්: "+money(n.advance),"ලොරි කුලිය: "+money(n.hire),"පරණ ණය අඩුකිරීම: "+money(n.debtDeduction),"අවසන් ශේෂය: "+money(Math.abs(net-n.debtDeduction)));
+ const card=document.createElement("div");card.className="ai-bubble assistant ai-draft-preview";
+ const b=document.createElement("b");b.textContent="බිල් කෙටුම්පත — පරීක්ෂා කරන්න";card.appendChild(b);
+ const p=document.createElement("p");p.textContent="ලොරිය: "+n.truck.name+" · දිනය: "+n.date+"\n"+rows.join("\n");card.appendChild(p);
+ if(n.debtDeduction>maxDed)p.textContent+="\n⚠️ ණය අඩුකිරීම අවසර ලැබෙන සීමාව ඉක්මවයි.";
+ if(n.paidAmount>Math.max(0,net-n.debtDeduction))p.textContent+="\n⚠️ ගෙවූ මුදල ගෙවිය යුතු මුදලට වඩා වැඩියි.";
+ const ok=document.createElement("button");ok.type="button";ok.className="btn-primary";ok.textContent="තහවුරු කර බිල්පත සුරකින්න";
+ ok.onclick=()=>{try{$("truckSelect").value=n.truck.id;$("driverName").value=n.truck.driver||"";$("billDate").value=n.date;$("advance").value=n.advance;$("hire").value=n.hire;$("debtDeduction").value=n.debtDeduction;$("paidAmount").value=n.paidAmount;$("billNote").value=n.note;$("scrapRows").innerHTML="";$("bottleRows").innerHTML="";n.items.forEach(x=>{const r=addItemRow(x.item.category,x.item.id);r.querySelector(".qty").value=x.kg});drawBasins();n.basins.forEach(x=>{const r=[...$("basinRows").querySelectorAll(".basin-row")].find(y=>y.dataset.id===x.basin.id);if(r)r.querySelector("input").value=x.count});const totals=calculate();if(totals.deduction>totals.maxDeduction)throw new Error("පරණ ණයෙන් අඩු කරන මුදල අවසර ලැබෙන උපරිමයට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");if(totals.paid>Math.max(0,totals.finalNet))throw new Error("ගෙවූ මුදල රියදුරුට ගෙවිය යුතු මුදලට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");switchTab("bill");saveBill();ok.disabled=true}catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="btn-light";cancel.textContent="අවලංගු කරන්න";cancel.onclick=()=>card.remove();
+ const actions=document.createElement("div");actions.className="ai-draft-actions";actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;
+}
+
 function buildAIContext(){
  const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,20).map(b=>{
   const lines=Array.isArray(b.lines)?b.lines:[];
@@ -69,6 +172,7 @@ function buildAIContext(){
  return {
   business:"W-BANDARA & SON",
   generatedAt:new Date().toISOString(),
+  localDate:todayISO(),
   note:"මෙය ඇප් එකේ දැනට ඇති දත්තවල සාරාංශයකි. ලාභය/විකුණුම් දත්ත ඇප් එකේ නොමැති නිසා ඒවා අනුමාන නොකරන්න.",
   trucks:db.trucks.map(t=>({truck:t.name,outstandingDebt:outstanding(t.id)})),
   totalOutstandingDebt:db.trucks.reduce((s,t)=>s+outstanding(t.id),0),
@@ -87,34 +191,25 @@ function addAIMessage(content,role){
  return el;
 }
 async function sendAIMessage(event){
- event.preventDefault();
- const input=$("aiInput"),message=input.value.trim();
- if(!message)return;
- addAIMessage(message,"user");
- input.value="";
- $("aiSend").disabled=true;
- const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
+ event.preventDefault();const input=$("aiInput"),message=input.value.trim();if(!message){if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}return}
+ addAIMessage(message,"user");input.value="";$("aiSend").disabled=true;const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
+ const conversationGuide="\n\nඔයා W-BANDARA & SON ව්‍යාපාරයේ AI සහායකයා. පරිශීලකයා සමඟ ශ්‍රී ලංකාවේ ගමේ හිතවත්, දැනුම් තේරුම් ඇති කෙනෙක් කතා කරනවා වගේ සරල, උණුසුම්, ස්වභාවික සිංහලෙන් කතා කරන්න. ගැඹුරු පොත් සිංහල හෝ අනවශ්‍ය ඉංග්‍රීසි එපා. 'කියන්නකෝ', 'හරි', 'එහෙම කරමු' වගේ සාමාන්‍ය වචන අවස්ථාවට ගැළපෙන්න යොදාගන්න; හැම වාක්‍යයකම එකම වචන නැවත නැවත දාන්න එපා. කෙටි, පැහැදිලි පිළිතුරු දෙන්න. පරිශීලකයාගේ අදහස තේරුණේ නැත්නම් එක වරකට එක පැහැදිලි ප්‍රශ්නයක් අහන්න. සාමාන්‍ය සුහද කතාබහත් කරන්න; හැම ප්‍රශ්නයක්ම ව්‍යාපාරයට හරවන්න එපා. ඇප් දත්ත ගැන අහන විට දී ඇති context එක පමණක් භාවිතා කරන්න; නොදන්නා අගයන් හදා නොකියන්න. ලාභය, විකුණුම් හෝ දත්තවල නැති කරුණු අනුමාන නොකරන්න. මුදල් ගණනයක් අවශ්‍ය නම් ඇප් එකේ දත්තවලින් තහවුරු කළ හැකි දේ පමණක් කියන්න. තමන් සැබෑ මනුෂ්‍යයෙක් කියා පෙනී නොසිටින්න.\n\n";
+ const prompt=aiBillMode?message+"\n\nW-BANDARA & SON bill draft mode. Return ONLY one valid JSON object, no markdown and no extra text. Use exact current truck and item names from context. Do not calculate prices or totals. If required information is missing, put the questions in the missing array and do not guess. Required JSON shape: "+'{"type":"bill_draft","truck":"ABC 1234","date":"2026-12-20","items":[{"name":"යකඩ","kg":10}],"basins":[],"advance":0,"hire":2500,"debtDeduction":0,"paidAmount":0,"note":"","missing":[]}'+" Use today's local date from context localDate. Never invent a truck or item.":message+conversationGuide;
  try{
-  const response=await fetch(AI_ENDPOINT,{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message,history:aiHistory.slice(-10),context:buildAIContext()})
-  });
-  let data={};
-  try{data=await response.json()}catch(_){}
+  const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
+  let data={};try{data=await response.json()}catch(_){}
   if(!response.ok||!data.answer)throw new Error(data.error||"AI සේවාවෙන් පිළිතුරක් ලැබුණේ නැහැ.");
-  waiting.textContent=data.answer;
-  aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});
-  aiHistory=aiHistory.slice(-10);
- }catch(error){
-  waiting.textContent="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\nඅන්තර්ජාල සම්බන්ධතාවය සහ AI සේවාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.";
- }finally{
-  $("aiSend").disabled=false;
-  input.focus();
-  $("aiMessages").scrollTop=$("aiMessages").scrollHeight;
- }
+  waiting.textContent=data.answer;aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});aiHistory=aiHistory.slice(-10);
+  if(aiBillMode){try{const d=parseAIDraft(data.answer);if(d.type!=="bill_draft")throw new Error("බිල් කෙටුම්පතක් ලැබුණේ නැහැ.");waiting.remove();showAIDraftPreview(normalizeAIDraft(d));if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()})}catch(e){waiting.textContent=String(e.message||e);if(aiVoiceCallMode)speakAI(waiting.textContent,()=>{aiVoiceBusy=false;startAIListening()})}}else speakAI(data.answer,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});
+ }catch(error){const msg="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\\nඅන්තර්ජාලය සහ AI සේවාව පරීක්ෂා කරන්න.";waiting.textContent=msg;if(aiVoiceCallMode)speakAI("සමාවෙන්න, දැන් සම්බන්ධතාවයේ පොඩි ගැටලුවක් තියෙනවා. ආයෙත් කියන්නකෝ.",()=>{aiVoiceBusy=false;startAIListening()})}
+ finally{$("aiSend").disabled=false;if(!aiVoiceCallMode)input.focus();$("aiMessages").scrollTop=$("aiMessages").scrollHeight}
 }
 $("aiForm").addEventListener("submit",sendAIMessage);
+$("aiBillMode").onclick=()=>{aiBillMode=!aiBillMode;$("aiBillMode").classList.toggle("active",aiBillMode);$("aiBillMode").textContent=aiBillMode?"✓ බිල් සකස් කිරීම ON":"＋ බිල්පතක් හදන්න";$("aiInput").placeholder=aiBillMode?"උදා: ABC 1234 ලොරියට යකඩ 25 kg, බැරල් 10 kg...":"AI වෙත පණිවිඩය ලියන්න"};
+$("aiMic").onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){addAIMessage("මෙම Browser/App එකේ හඬ හඳුනාගැනීම සහාය නොදක්වයි. Chrome Browser එකෙන් උත්සාහ කරන්න.","assistant");return}const r=new R();r.lang="si-LK";r.interimResults=false;r.maxAlternatives=1;$("aiMic").disabled=true;r.onresult=e=>{$("aiInput").value=e.results[0][0].transcript;$("aiInput").focus()};r.onerror=e=>addAIMessage("මයික්‍රෆෝන ගැටලුවක්: "+e.error,"assistant");r.onend=()=>$("aiMic").disabled=false;try{r.start()}catch(e){$("aiMic").disabled=false;addAIMessage("මයික්‍රෆෝනය ආරම්භ කළ නොහැකියි. අවසර පරීක්ෂා කරන්න.","assistant")}};
+$("aiSpeak").onclick=()=>{aiSpeakEnabled=!aiSpeakEnabled;$("aiSpeak").classList.toggle("active",aiSpeakEnabled);$("aiSpeak").textContent=aiSpeakEnabled?"🔊 හඬ පිළිතුරු ON":"🔈 හඬින් අහන්න OFF";if(!aiSpeakEnabled&&"speechSynthesis"in window&&!aiVoiceCallMode)window.speechSynthesis.cancel()};
+$("aiVoiceCall").onclick=toggleAIVoiceCall;
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAIListening();else if(aiVoiceCallMode&&!aiVoiceBusy)startAIListening()});
 
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("truckSelect").addEventListener("change",()=>{$("driverName").value=truck()?.driver||"";calculate()});
