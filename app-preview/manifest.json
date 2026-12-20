@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Easy Business",
+  "short_name": "Easy Business",
+  "description": "Easy Business — Business Management",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#061638",
+  "theme_color": "#061638",
+  "lang": "si",
+  "icons": [
+    {"src":"brand-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
