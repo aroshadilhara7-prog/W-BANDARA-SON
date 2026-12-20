@@ -160,9 +160,8 @@ function showAIDraftPreview(n){
  const ok=document.createElement("button");ok.type="button";ok.className="btn-primary";ok.textContent="තහවුරු කර මේ බිල් ආකෘතියෙන් සුරකින්න";
  ok.onclick=()=>{try{
   $("truckSelect").value=n.truck.id;
-  n.truck.driver=n.driver||n.truck.driver||"";
+  const previousDriver=n.truck.driver||"";n.truck.driver=n.driver||n.truck.driver||"";
   $("driverName").value=n.truck.driver;
-  persist();
   $("billDate").value=n.date;$("advance").value=n.advance;$("hire").value=n.hire;$("debtDeduction").value=n.debtDeduction;$("paidAmount").value=n.paidAmount;$("billNote").value=n.note;
   $("scrapRows").innerHTML="";$("bottleRows").innerHTML="";
   n.items.forEach(x=>{const r=addItemRow(x.item.category,x.item.id);r.querySelector(".qty").value=x.kg});
