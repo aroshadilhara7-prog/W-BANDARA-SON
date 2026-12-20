@@ -268,7 +268,7 @@ async function sendAIMessage(event){
  const finalBillRequest=/(බිල්.*(හද|සකස්)|හදලා දෙන්න|බිල්පත.*(හද|සකස්)|දැන්.*හදන්න)/i.test(message);
  const collectingDetails=aiBillCollecting&&!finalBillRequest;
  const billIntent=!collectingDetails&&(aiBillMode||/(බිල්|බිල්පත|bill)/i.test(message)||(/(ලොරිය|රියදුරු|හසන්ත)/.test(recentUserText)&&/(කිලෝ|kg|දාපන්|දමන්න|අත්තිකාරම්|හයර්)/i.test(message)));
- const collectGuide="\n\nBill collection mode: The user is giving bill details step by step. Return ONLY JSON {\\"type\\":\\"chat\\",\\"answer\\":\\"හා, කියන්න. මම විස්තර ටික සටහන් කරගෙන ඉන්නම්.\\"}. Acknowledge the latest detail naturally and invite the next detail. NEVER return bill_draft until the user explicitly says to make the bill. Use the conversation history to understand that these details belong to one bill.";
+ const collectGuide=`\n\nBill collection mode: The user is giving bill details step by step. Return ONLY JSON {"type":"chat","answer":"හා, කියන්න. මම විස්තර ටික සටහන් කරගෙන ඉන්නම්."}. Acknowledge the latest detail naturally and invite the next detail. NEVER return bill_draft until the user explicitly says to make the bill. Use the conversation history to understand that these details belong to one bill.`;
  const prompt=collectingDetails?(message+guide+collectGuide):(billIntent?(message+billGuide+"\n\nඅනිවාර්යයි: පෙර කතාබහේ ආරම්භ කළ බිල්පතේ සියලු විස්තර එකතු කර එකම bill_draft එකක් සාදන්න. JSON පමණක් දෙන්න."):(message+guide));
  try{
   const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
