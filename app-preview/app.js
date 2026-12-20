@@ -326,7 +326,7 @@ async function sendAIMessage(event){
  addAIMessage(message,"user");input.value="";
  if(pendingAIAction&&/^(හරි|ඔව්|ඔව් කරන්න|තහවුරු කරන්න|සේව් කරන්න|save|confirm|yes|ok)(\s|$)/i.test(message)){pendingAIAction.confirm();return}
  if(pendingAIAction&&/^(නැහැ|එපා|අවලංගු කරන්න|cancel|no)(\s|$)/i.test(message)){pendingAIAction.cancel();return}
- if(!aiBillCollecting&&!aiBillMode&&localAIPriceAnswer(message))return;
+ if(!aiBillCollecting&&!aiBillMode&&/(backup|බැකප්|ආරක්ෂිත පිටපත).*(ගන්න|බාගන්න|download|export)|(?:ගන්න|බාගන්න).*(backup|බැකප්)/i.test(message)){exportBackup();addAIMessage("දත්ත Backup ගොනුව බාගත කිරීම ආරම්භ කළා.","assistant");return}\n if(!aiBillCollecting&&!aiBillMode&&/(backup|බැකප්).*(ඇතුළත්|නැවත යොද|restore|import)|(?:ඇතුළත් කරන්න|restore|import).*(backup|බැකප්)/i.test(message)){switchTab("manage");addAIMessage("Backup ගොනුව තෝරන්න. ගොනුව තෝරාගත් පසු දැනට ඇති දත්ත වෙනුවට යෙදීමට ඇප් එක තහවුරු කිරීමක් අසයි.","assistant");$("importFile").click();return}\n if(!aiBillCollecting&&!aiBillMode&&localAIPriceAnswer(message))return;
  $("aiSend").disabled=true;const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
  const startsBillCollection=/(මට.{0,60}බිල්.{0,80}(ඕන|ඔන|හදාගන්න|හදන්න|හදලා දෙන්න|හදල දෙන්න)|බිල් එකක්.{0,60}(ඕන|ඔන|හදාගන්න|හදන්න)|මම.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|මං.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|බිල්.*(විස්තර|අහගෙන ඉන්න|හදලා දෙන්න|හදල දෙන්න))/i.test(message);
  if(startsBillCollection&&!aiBillCollecting)startAIBillSession();
