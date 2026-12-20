@@ -57,3 +57,10 @@ button,.nav-btn,.add-line,.remove,.small-btn{position:relative;z-index:1;touch-a
 .ai-draft-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .ai-draft-actions button{flex:1;min-width:130px}
 @media(max-width:640px){.ai-tools{display:grid;grid-template-columns:1fr 1fr}.ai-tools button{min-width:0;padding:10px 7px}.ai-tools #aiBillMode{grid-column:1/-1}}
+
+/* SinhalaVITS F1/F2 voice selector */
+
+.ai-voice-choice{display:flex;align-items:center;gap:9px;flex:1 1 100%;padding:9px 11px;border:1px solid #e1e9e2;border-radius:10px;background:#f8fbf8;color:#63746a;font-size:11px;font-weight:650}
+.ai-voice-choice select{flex:1;min-width:0;border:1px solid #dce6de;border-radius:8px;background:#fff;padding:9px;color:#244a38;font:600 12px Inter,"Noto Sans Sinhala",sans-serif}
+@media(max-width:640px){.ai-voice-choice{grid-column:1/-1}}
+
