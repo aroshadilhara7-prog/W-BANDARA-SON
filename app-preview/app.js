@@ -169,8 +169,8 @@ function showAIDraftPreview(n){
   const totalsNow=calculate();
   if(totalsNow.deduction>totalsNow.maxDeduction)throw new Error("පරණ ණයෙන් අඩු කරන මුදල අවසර ලැබෙන උපරිමයට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");
   if(totalsNow.paid>Math.max(0,totalsNow.finalNet))throw new Error("ගෙවූ මුදල රියදුරුට ගෙවිය යුතු මුදලට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");
-  switchTab("bill");const before=db.bills.length;saveBill();if(db.bills.length>before){aiBillSession=null;pendingAIAction=null;addAIMessage("බිල්පත ඇප් එකේ සාමාන්‍ය ක්‍රමයෙන් සාර්ථකව සුරැකුණා.","assistant");ok.disabled=true}else n.truck.driver=previousDriver;
- }catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
+  n.truck.driver=n.driver||previousDriver;switchTab("bill");const before=db.bills.length;saveBill();if(db.bills.length>before){aiBillSession=null;pendingAIAction=null;addAIMessage("බිල්පත ඇප් එකේ සාමාන්‍ය ක්‍රමයෙන් සාර්ථකව සුරැකුණා.","assistant");ok.disabled=true}else n.truck.driver=previousDriver;
+ }catch(e){n.truck.driver=previousDriver;alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn-light";cancel.textContent="අවලංගු කරන්න";cancel.onclick=()=>{if(pendingAIAction?.card===card)pendingAIAction=null;aiBillSession=null;card.remove();};
  actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;pendingAIAction={card,confirm:()=>ok.click(),cancel:()=>cancel.click()};
 }
