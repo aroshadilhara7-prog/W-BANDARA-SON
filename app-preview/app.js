@@ -241,7 +241,7 @@ function handleAICommand(d){
  }
  if(d.type==="truck_draft"){
   const name=String(d.truck||d.name||"").trim(),driver=String(d.driver||"").trim();if(!name)throw new Error("ලොරි අංකය කියන්න.");if(db.trucks.some(t=>t.name.toLowerCase()===name.toLowerCase()))throw new Error("මෙම ලොරි අංකය දැනටමත් තිබෙනවා.");
-  showAIActionPreview("අලුත් ලොරියක් එක් කිරීම තහවුරු කරන්න","ලොරි අංකය: "+name+"\nරියදුරු: "+(driver||"නම නැත),()=>{
+  showAIActionPreview("අලුත් ලොරියක් එක් කිරීම තහවුරු කරන්න","ලොරි අංකය: "+name+"\nරියදුරු: "+(driver||"නම නැත")),()=>{
    db.trucks.push({id:uid(),name,driver});if(!persist())throw new Error("දත්ත සුරැකීමට නොහැකි වුණා.");drawTrucks();drawDebts();renderDashboard();
   });if(aiVoiceCallMode)speakAI("අලුත් ලොරියක් එක් කිරීමට විස්තර සූදානම්. තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return
  }
