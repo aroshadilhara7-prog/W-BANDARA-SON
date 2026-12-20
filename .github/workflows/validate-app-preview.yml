@@ -27,3 +27,8 @@ jobs:
           grep -q 'payment_draft' app-preview/app.js
           grep -q 'price_draft' app-preview/app.js
           grep -q 'bill_draft' app-preview/app.js
+          grep -q 'bill_collect' app-preview/app.js
+          grep -q 'activeBill:aiBillSession' app-preview/app.js
+          grep -q 'item_draft' app-preview/app.js
+          grep -q 'basin_draft' app-preview/app.js
+          grep -q 'truck_manage_draft' app-preview/app.js
