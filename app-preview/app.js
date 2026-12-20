@@ -170,7 +170,7 @@ function showAIDraftPreview(n){
   const totalsNow=calculate();
   if(totalsNow.deduction>totalsNow.maxDeduction)throw new Error("පරණ ණයෙන් අඩු කරන මුදල අවසර ලැබෙන උපරිමයට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");
   if(totalsNow.paid>Math.max(0,totalsNow.finalNet))throw new Error("ගෙවූ මුදල රියදුරුට ගෙවිය යුතු මුදලට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");
-  switchTab("bill");const before=db.bills.length;saveBill();if(db.bills.length>before){aiBillSession=null;addAIMessage("බිල්පත ඇප් එකේ සාමාන්‍ය ක්‍රමයෙන් සාර්ථකව සුරැකුණා.","assistant")}ok.disabled=true;
+  switchTab("bill");const before=db.bills.length;saveBill();if(db.bills.length>before){aiBillSession=null;pendingAIAction=null;addAIMessage("බිල්පත ඇප් එකේ සාමාන්‍ය ක්‍රමයෙන් සාර්ථකව සුරැකුණා.","assistant");ok.disabled=true}else n.truck.driver=previousDriver;
  }catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn-light";cancel.textContent="අවලංගු කරන්න";cancel.onclick=()=>{if(pendingAIAction?.card===card)pendingAIAction=null;aiBillSession=null;card.remove();};
  actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;pendingAIAction={card,confirm:()=>ok.click(),cancel:()=>cancel.click()};
@@ -279,7 +279,7 @@ function handleAICommand(d){
   const tab=String(d.tab||"").toLowerCase();if(!["bill","history","debts","reports","manage","ai"].includes(tab))throw new Error("ඇප් එකේ එම කොටස හඳුනාගන්න බැහැ.");
   switchTab(tab);const text=answer||"ඔයා ඉල්ලපු කොටසට ගියා.";addAIMessage(text,"assistant");speakAI(text,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});return
  }
- if(d.type==="bill_draft"){const merged={...d};if(aiBillSession){if(!merged.truck)merged.truck=aiBillSession.truck;if(!merged.driver)merged.driver=aiBillSession.driver;if(!merged.items?.length)merged.items=aiBillSession.items;if(!merged.basins?.length)merged.basins=aiBillSession.basins;for(const k of ["date","advance","hire","debtDeduction","paidAmount","note"])if(merged[k]===undefined||merged[k]===null)merged[k]=aiBillSession[k]}const n=normalizeAIDraft(merged);aiBillCollecting=false;aiBillMode=false;$("aiBillMode").classList.remove("active");$("aiBillMode").textContent="＋ බිල්පතක් හදන්න";$("aiInput").placeholder="AI වෙත පණිවිඩය ලියන්න";showAIDraftPreview(n);if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return}
+ if(d.type==="bill_draft"){const merged={...d};if(aiBillSession){if(!merged.truck)merged.truck=aiBillSession.truck;if(!merged.driver)merged.driver=aiBillSession.driver;merged.items=[...new Map([...(aiBillSession.items||[]),...(merged.items||[])].map(x=>[String(x.name||x.item||"").toLowerCase(),x])).values()];merged.basins=[...new Map([...(aiBillSession.basins||[]),...(merged.basins||[])].map(x=>[String(x.name||x.item||"").toLowerCase(),x])).values()];for(const k of ["date","advance","hire","debtDeduction","paidAmount","note"])if(merged[k]===undefined||merged[k]===null)merged[k]=aiBillSession[k]}const n=normalizeAIDraft(merged);aiBillCollecting=false;aiBillMode=false;$("aiBillMode").classList.remove("active");$("aiBillMode").textContent="＋ බිල්පතක් හදන්න";$("aiInput").placeholder="AI වෙත පණිවිඩය ලියන්න";showAIDraftPreview(n);if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return}
  if(d.type==="payment_draft"){
   const t=aiTruck(d.truck),amount=Number(d.amount);if(!t)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ.");const balance=outstanding(t.id);
   if(!Number.isFinite(amount)||amount<=0||amount>balance)throw new Error("ගෙවීම ධන මුදලක් විය යුතු අතර "+money(balance)+" ණය ශේෂය ඉක්මවන්න බැහැ.");
@@ -327,7 +327,7 @@ async function sendAIMessage(event){
  if(pendingAIAction&&/^(නැහැ|එපා|අවලංගු කරන්න|cancel|no)(\\s|$)/i.test(message)){pendingAIAction.cancel();return}
  if(!aiBillCollecting&&!aiBillMode&&localAIPriceAnswer(message))return;
  $("aiSend").disabled=true;const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
- const startsBillCollection=/(මට.{0,60}බිල්.{0,80}(ඕන|ඔන|හදාගන්න|හදන්න)|බිල් එකක්.{0,60}(ඕන|ඔන|හදාගන්න|හදන්න)|මම.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|මං.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|බිල්.*(විස්තර|අහගෙන ඉන්න))/i.test(message);
+ const startsBillCollection=/(මට.{0,60}බිල්.{0,80}(ඕන|ඔන|හදාගන්න|හදන්න|හදලා දෙන්න|හදල දෙන්න)|බිල් එකක්.{0,60}(ඕන|ඔන|හදාගන්න|හදන්න)|මම.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|මං.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|බිල්.*(විස්තර|අහගෙන ඉන්න|හදලා දෙන්න|හදල දෙන්න))/i.test(message);
  if(startsBillCollection&&!aiBillCollecting)startAIBillSession();
  const finalBillRequest=aiBillCollecting&&/(දැන්.*(බිල්|හදන්න)|දැන්.*සකස්|සම්පූර්ණ.*බිල්.*(හද|සකස්)|කෙටුම්පත.*(හද|පෙන්ව))/i.test(message);
  const collectingDetails=aiBillCollecting&&!finalBillRequest;
