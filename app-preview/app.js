@@ -322,8 +322,8 @@ function handleAICommand(d){
 async function sendAIMessage(event){
  event.preventDefault();const input=$("aiInput"),message=input.value.trim();if(!message){if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}return}
  addAIMessage(message,"user");input.value="";
- if(pendingAIAction&&/^(හරි|ඔව්|ඔව් කරන්න|තහවුරු කරන්න|සේව් කරන්න|save|confirm|yes|ok)(\\s|$)/i.test(message)){pendingAIAction.confirm();return}
- if(pendingAIAction&&/^(නැහැ|එපා|අවලංගු කරන්න|cancel|no)(\\s|$)/i.test(message)){pendingAIAction.cancel();return}
+ if(pendingAIAction&&/^(හරි|ඔව්|ඔව් කරන්න|තහවුරු කරන්න|සේව් කරන්න|save|confirm|yes|ok)(\s|$)/i.test(message)){pendingAIAction.confirm();return}
+ if(pendingAIAction&&/^(නැහැ|එපා|අවලංගු කරන්න|cancel|no)(\s|$)/i.test(message)){pendingAIAction.cancel();return}
  if(!aiBillCollecting&&!aiBillMode&&localAIPriceAnswer(message))return;
  $("aiSend").disabled=true;const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
  const startsBillCollection=/(මට.{0,60}බිල්.{0,80}(ඕන|ඔන|හදාගන්න|හදන්න|හදලා දෙන්න|හදල දෙන්න)|බිල් එකක්.{0,60}(ඕන|ඔන|හදාගන්න|හදන්න)|මම.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|මං.{0,80}බිල්.{0,80}(විස්තර|කියන්නම්|එකින් එක)|බිල්.*(විස්තර|අහගෙන ඉන්න|හදලා දෙන්න|හදල දෙන්න))/i.test(message);
@@ -340,7 +340,7 @@ async function sendAIMessage(event){
  try{
   const context=buildAIControlContext();
   const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-   message:message+"\\n"+instructions,
+   message:message+"\n"+instructions,
    history:aiHistory.slice(-8).map(x=>({role:x.role,content:String(x.content||"").slice(0,350)})),
    context:collectingDetails||billIntent?context:{business:context.business,localDate:context.localDate,trucks:context.trucks,currentItemPrices:context.currentItemPrices,basinCupPrices:context.basinCupPrices,totalOutstandingDebt:context.totalOutstandingDebt,currentMonth:context.currentMonth,allTimeTotals:context.allTimeTotals,recentBills:context.recentBills}
   })});
@@ -349,7 +349,7 @@ async function sendAIMessage(event){
   aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});aiHistory=aiHistory.slice(-20);
   try{const d=parseAIDraft(data.answer);if(["bill_collect","bill_draft","chat","navigate","payment_draft","debt_draft","price_draft","driver_draft","truck_draft","item_draft","basin_draft","truck_manage_draft"].includes(d.type))handleAICommand(d);else{const a=String(d.answer||"AI පිළිතුර තේරුම් ගන්න බැරි වුණා.");addAIMessage(a,"assistant");speakAI(a,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}})}waiting.remove()}
   catch(e){if(billIntent&&aiBillSession){aiBillCollecting=true;aiBillMode=true;$("aiBillMode").classList.add("active");$("aiBillMode").textContent="✓ බිල් විස්තර අහගෙන ඉන්නවා"}waiting.remove();const a=String(e.message||e);addAIMessage(a,"assistant");speakAI(a,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}})}
- }catch(error){if(billIntent&&aiBillSession){aiBillCollecting=true;aiBillMode=true;$("aiBillMode").classList.add("active");$("aiBillMode").textContent="✓ බිල් විස්තර අහගෙන ඉන්නවා"}const msg="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\\nඅන්තර්ජාලය සහ AI සේවාව පරීක්ෂා කරන්න.";waiting.textContent=msg;if(aiVoiceCallMode)speakAI("සමාවෙන්න, දැන් සම්බන්ධතාවයේ පොඩි ගැටලුවක් තියෙනවා. ආයෙත් කියන්නකෝ.",()=>{aiVoiceBusy=false;startAIListening()})}
+ }catch(error){if(billIntent&&aiBillSession){aiBillCollecting=true;aiBillMode=true;$("aiBillMode").classList.add("active");$("aiBillMode").textContent="✓ බිල් විස්තර අහගෙන ඉන්නවා"}const msg="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\nඅන්තර්ජාලය සහ AI සේවාව පරීක්ෂා කරන්න.";waiting.textContent=msg;if(aiVoiceCallMode)speakAI("සමාවෙන්න, දැන් සම්බන්ධතාවයේ පොඩි ගැටලුවක් තියෙනවා. ආයෙත් කියන්නකෝ.",()=>{aiVoiceBusy=false;startAIListening()})}
  finally{$("aiSend").disabled=false;if(!aiVoiceCallMode)input.focus();$("aiMessages").scrollTop=$("aiMessages").scrollHeight}
 }
 $("aiForm").addEventListener("submit",sendAIMessage);
