@@ -101,6 +101,7 @@ function buildAIContext(){
  return {
   business:"W-BANDARA & SON",
   generatedAt:new Date().toISOString(),
+  localDate:todayISO(),
   note:"මෙය ඇප් එකේ දැනට ඇති දත්තවල සාරාංශයකි. ලාභය/විකුණුම් දත්ත ඇප් එකේ නොමැති නිසා ඒවා අනුමාන නොකරන්න.",
   trucks:db.trucks.map(t=>({truck:t.name,outstandingDebt:outstanding(t.id)})),
   totalOutstandingDebt:db.trucks.reduce((s,t)=>s+outstanding(t.id),0),
@@ -121,7 +122,7 @@ function addAIMessage(content,role){
 async function sendAIMessage(event){
  event.preventDefault();const input=$("aiInput"),message=input.value.trim();if(!message)return;
  addAIMessage(message,"user");input.value="";$("aiSend").disabled=true;const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
- const prompt=aiBillMode?message+"\n\nමෙය W-BANDARA & SON බිල් කෙටුම්පතකි. JSON පමණක් දෙන්න, වෙනත් වචන/Markdown එපා. context හි ඇති ලොරි සහ බඩු නම් පමණක් භාවිත කරන්න. මිල/එකතුව ගණනය නොකරන්න. අඩු විස්තර missing අරාවට දමන්න. schema: {\\"type\\":\\"bill_draft\\",\\"truck\\":\\"ලොරි අංකය\\",\\"date\\":\\"YYYY-MM-DD\\",\\"items\\":[{\\"name\\":\\"බඩු නම\\",\\"kg\\":10}],\\"basins\\":[{\\"name\\":\\"බේසම් නම\\",\\"count\\":2}],\\"advance\\":0,\\"hire\\":2500,\\"debtDeduction\\":0,\\"paidAmount\\":0,\\"note\\":\\"\\",\\"missing\\":[]}. අද දිනය context generatedAt අනුව ගන්න. අනුමාන නොකරන්න.":message;
+ const prompt=aiBillMode?message+"\\n\\nW-BANDARA & SON bill draft mode. Return ONLY one valid JSON object, no markdown and no extra text. Use exact current truck and item names from context. Do not calculate prices or totals. If required information is missing, put the questions in the missing array and do not guess. JSON keys: type must be bill_draft; truck is exact truck name; date is YYYY-MM-DD; items is array of objects with name and kg; basins is array of objects with name and count; advance, hire, debtDeduction, paidAmount are non-negative numbers; note is text; missing is array. Example: type bill_draft, truck ABC 1234, date 2026-12-20, items with name යකඩ and kg 10, basins empty, advance 0, hire 2500, debtDeduction 0, paidAmount 0, note empty, missing empty. Use today's date from context localDate. Never invent a truck or item.":message;
  try{
   const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
   let data={};try{data=await response.json()}catch(_){}
