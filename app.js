@@ -52,6 +52,38 @@ function importBackup(file){const reader=new FileReader();reader.onload=()=>{try
 
 const AI_ENDPOINT="https://wbson-ai.aroshadilhara7.workers.dev/chat";
 let aiHistory=[];
+let aiBillMode=false,aiSpeakEnabled=false;
+function speakAI(text){if(!aiSpeakEnabled||!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text||""));u.lang="si-LK";u.rate=.95;window.speechSynthesis.speak(u)}
+function parseAIDraft(answer){const raw=String(answer||"").replace(/```(?:json)?/gi,"").trim(),first=raw.indexOf("{"),last=raw.lastIndexOf("}");if(first<0||last<=first)throw new Error("AI පිළිතුරෙන් බිල් දත්ත හඳුනාගත නොහැකි වුණා. නැවත කියන්න.");return JSON.parse(raw.slice(first,last+1))}
+function normalizeAIDraft(d){
+ if(d.missing&&d.missing.length)throw new Error("තව විස්තර අවශ්‍යයි: "+d.missing.join(", "));
+ const tn=String(d.truck||d.truckName||"").trim(),t=db.trucks.find(x=>x.name.trim().toLowerCase()===tn.toLowerCase());
+ if(!t)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ. සැකසුම්වල ඇති නිවැරදි ලොරි අංකය කියන්න.");
+ if(!Array.isArray(d.items)||!d.items.length)throw new Error("බඩු වර්ගය සහ කිලෝ ප්‍රමාණය අවශ්‍යයි.");
+ const items=d.items.map(x=>{const n=String(x.name||x.item||"").trim(),i=db.items.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),kg=Number(x.kg??x.qty??x.quantity);if(!i)throw new Error("“"+n+"” බඩු වර්ගය මිල ලැයිස්තුවේ නැහැ.");if(!Number.isFinite(kg)||kg<=0)throw new Error("“"+n+"” සඳහා නිවැරදි කිලෝ ප්‍රමාණය කියන්න.");return{item:i,kg}});
+ const basins=(Array.isArray(d.basins)?d.basins:[]).map(x=>{const n=String(x.name||x.item||"").trim(),b=db.basins.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),count=Number(x.count??x.qty??x.quantity);if(!b)throw new Error("“"+n+"” බේසම්/කොප්ප වර්ගය හඳුනාගන්න බැහැ.");if(!Number.isFinite(count)||count<0)throw new Error("බේසම්/කොප්ප ගණන නිවැරදි නැහැ.");return{basin:b,count}});
+ const date=String(d.date||todayISO());if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("බිල් දිනය නිවැරදි නැහැ.");
+ if(db.bills.some(b=>b.date===date&&b.truckId===t.id))throw new Error("මෙම ලොරියට මේ දිනයේ බිල්පතක් දැනටමත් තිබෙනවා.");
+ const num=(k,f=0)=>{const n=Number(d[k]??f);if(!Number.isFinite(n)||n<0)throw new Error("මුදල් අගයක් නිවැරදි නැහැ: "+k);return n};
+ return{truck:t,date,items,basins,advance:num("advance"),hire:num("hire",Number($("hire").value)||0),debtDeduction:num("debtDeduction"),paidAmount:num("paidAmount"),note:String(d.note||"")};
+}
+function showAIDraftPreview(n){
+ const goods=n.items.reduce((s,x)=>s+x.kg*x.item.price,0),basin=n.basins.reduce((s,x)=>s+x.count*x.basin.price,0);
+ const net=goods-basin-n.advance-n.hire,maxDed=Math.min(Math.max(0,net),outstanding(n.truck.id));
+ const rows=n.items.map(x=>x.item.name+" — "+x.kg+" kg × "+money(x.item.price)+"/kg = "+money(x.kg*x.item.price));
+ n.basins.forEach(x=>rows.push(x.basin.name+" — "+x.count+" × "+money(x.basin.price)));
+ rows.push("බඩු එකතුව: "+money(goods),"බේසම්/කොප්ප: "+money(basin),"අත්තිකාරම්: "+money(n.advance),"ලොරි කුලිය: "+money(n.hire),"පරණ ණය අඩුකිරීම: "+money(n.debtDeduction),"අවසන් ශේෂය: "+money(Math.abs(net-n.debtDeduction)));
+ const card=document.createElement("div");card.className="ai-bubble assistant ai-draft-preview";
+ const b=document.createElement("b");b.textContent="බිල් කෙටුම්පත — පරීක්ෂා කරන්න";card.appendChild(b);
+ const p=document.createElement("p");p.textContent="ලොරිය: "+n.truck.name+" · දිනය: "+n.date+"\n"+rows.join("\n");card.appendChild(p);
+ if(n.debtDeduction>maxDed)p.textContent+="\n⚠️ ණය අඩුකිරීම අවසර ලැබෙන සීමාව ඉක්මවයි.";
+ if(n.paidAmount>Math.max(0,net-n.debtDeduction))p.textContent+="\n⚠️ ගෙවූ මුදල ගෙවිය යුතු මුදලට වඩා වැඩියි.";
+ const ok=document.createElement("button");ok.type="button";ok.className="btn-primary";ok.textContent="තහවුරු කර බිල්පත සුරකින්න";
+ ok.onclick=()=>{try{$("truckSelect").value=n.truck.id;$("driverName").value=n.truck.driver||"";$("billDate").value=n.date;$("advance").value=n.advance;$("hire").value=n.hire;$("debtDeduction").value=n.debtDeduction;$("paidAmount").value=n.paidAmount;$("billNote").value=n.note;$("scrapRows").innerHTML="";$("bottleRows").innerHTML="";n.items.forEach(x=>{const r=addItemRow(x.item.category,x.item.id);r.querySelector(".qty").value=x.kg});drawBasins();n.basins.forEach(x=>{const r=[...$("basinRows").querySelectorAll(".basin-row")].find(y=>y.dataset.id===x.basin.id);if(r)r.querySelector("input").value=x.count});calculate();switchTab("bill");saveBill();ok.disabled=true}catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="btn-light";cancel.textContent="අවලංගු කරන්න";cancel.onclick=()=>card.remove();
+ const actions=document.createElement("div");actions.className="ai-draft-actions";actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;
+}
+
 function buildAIContext(){
  const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,20).map(b=>{
   const lines=Array.isArray(b.lines)?b.lines:[];
@@ -87,34 +119,22 @@ function addAIMessage(content,role){
  return el;
 }
 async function sendAIMessage(event){
- event.preventDefault();
- const input=$("aiInput"),message=input.value.trim();
- if(!message)return;
- addAIMessage(message,"user");
- input.value="";
- $("aiSend").disabled=true;
- const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
+ event.preventDefault();const input=$("aiInput"),message=input.value.trim();if(!message)return;
+ addAIMessage(message,"user");input.value="";$("aiSend").disabled=true;const waiting=addAIMessage("පිළිතුර සකස් කරමින්...","assistant");
+ const prompt=aiBillMode?message+"\n\nමෙය W-BANDARA & SON බිල් කෙටුම්පතකි. JSON පමණක් දෙන්න, වෙනත් වචන/Markdown එපා. context හි ඇති ලොරි සහ බඩු නම් පමණක් භාවිත කරන්න. මිල/එකතුව ගණනය නොකරන්න. අඩු විස්තර missing අරාවට දමන්න. schema: {\\"type\\":\\"bill_draft\\",\\"truck\\":\\"ලොරි අංකය\\",\\"date\\":\\"YYYY-MM-DD\\",\\"items\\":[{\\"name\\":\\"බඩු නම\\",\\"kg\\":10}],\\"basins\\":[{\\"name\\":\\"බේසම් නම\\",\\"count\\":2}],\\"advance\\":0,\\"hire\\":2500,\\"debtDeduction\\":0,\\"paidAmount\\":0,\\"note\\":\\"\\",\\"missing\\":[]}. අද දිනය context generatedAt අනුව ගන්න. අනුමාන නොකරන්න.":message;
  try{
-  const response=await fetch(AI_ENDPOINT,{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message,history:aiHistory.slice(-10),context:buildAIContext()})
-  });
-  let data={};
-  try{data=await response.json()}catch(_){}
+  const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
+  let data={};try{data=await response.json()}catch(_){}
   if(!response.ok||!data.answer)throw new Error(data.error||"AI සේවාවෙන් පිළිතුරක් ලැබුණේ නැහැ.");
-  waiting.textContent=data.answer;
-  aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});
-  aiHistory=aiHistory.slice(-10);
- }catch(error){
-  waiting.textContent="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\nඅන්තර්ජාල සම්බන්ධතාවය සහ AI සේවාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.";
- }finally{
-  $("aiSend").disabled=false;
-  input.focus();
-  $("aiMessages").scrollTop=$("aiMessages").scrollHeight;
- }
+  waiting.textContent=data.answer;aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});aiHistory=aiHistory.slice(-10);
+  if(aiBillMode){try{const d=parseAIDraft(data.answer);if(d.type!=="bill_draft")throw new Error("බිල් කෙටුම්පතක් ලැබුණේ නැහැ.");waiting.remove();showAIDraftPreview(normalizeAIDraft(d))}catch(e){waiting.textContent=String(e.message||e)}}else speakAI(data.answer);
+ }catch(error){waiting.textContent="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\nඅන්තර්ජාලය සහ AI සේවාව පරීක්ෂා කරන්න."}
+ finally{$("aiSend").disabled=false;input.focus();$("aiMessages").scrollTop=$("aiMessages").scrollHeight}
 }
 $("aiForm").addEventListener("submit",sendAIMessage);
+$("aiBillMode").onclick=()=>{aiBillMode=!aiBillMode;$("aiBillMode").classList.toggle("active",aiBillMode);$("aiBillMode").textContent=aiBillMode?"✓ බිල් සකස් කිරීම ON":"＋ බිල්පතක් හදන්න";$("aiInput").placeholder=aiBillMode?"උදා: ABC 1234 ලොරියට යකඩ 25 kg, බැරල් 10 kg...":"AI වෙත පණිවිඩය ලියන්න"};
+$("aiMic").onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){addAIMessage("මෙම Browser/App එකේ හඬ හඳුනාගැනීම සහාය නොදක්වයි. Chrome Browser එකෙන් උත්සාහ කරන්න.","assistant");return}const r=new R();r.lang="si-LK";r.interimResults=false;r.maxAlternatives=1;$("aiMic").disabled=true;r.onresult=e=>{$("aiInput").value=e.results[0][0].transcript;$("aiInput").focus()};r.onerror=e=>addAIMessage("මයික්‍රෆෝන ගැටලුවක්: "+e.error,"assistant");r.onend=()=>$("aiMic").disabled=false;try{r.start()}catch(e){$("aiMic").disabled=false;addAIMessage("මයික්‍රෆෝනය ආරම්භ කළ නොහැකියි. අවසර පරීක්ෂා කරන්න.","assistant")}};
+$("aiSpeak").onclick=()=>{aiSpeakEnabled=!aiSpeakEnabled;$("aiSpeak").classList.toggle("active",aiSpeakEnabled);$("aiSpeak").textContent=aiSpeakEnabled?"🔊 හඬ පිළිතුරු ON":"🔈 හඬින් අහන්න OFF";if(!aiSpeakEnabled&&"speechSynthesis"in window)window.speechSynthesis.cancel()};
 
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("truckSelect").addEventListener("change",()=>{$("driverName").value=truck()?.driver||"";calculate()});
