@@ -51,6 +51,7 @@ function exportBackup(){const blob=new Blob([JSON.stringify({app:"W-BANDARA-SON"
 function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result),incoming=parsed.data||parsed;if(!Array.isArray(incoming.trucks)||!Array.isArray(incoming.items)||!Array.isArray(incoming.bills)||!incoming.debts||!Array.isArray(incoming.debtEvents))throw new Error("Invalid backup");if(!confirm("Backup එකේ දත්ත දැනට ඇති සියලුම දත්ත වෙනුවට යොදන්නද? පළමුව දැනට ඇති දත්ත Backup කරගන්න."))return;db={version:2,...incoming};db.billPayments=Array.isArray(db.billPayments)?db.billPayments:[];if(persist()){drawTrucks();drawBasins();drawPrices();renderDashboard();renderHistory();drawDebts();alert("Backup දත්ත සාර්ථකව ඇතුළත් කළා.")}}catch(e){alert("මෙය වලංගු W. BANDARA & SON Backup ගොනුවක් නොවේ.")}};reader.readAsText(file)}
 
 const AI_ENDPOINT="https://wbson-ai.aroshadilhara7.workers.dev/chat";
+const TTS_ENDPOINT="https://wbson-tts.aroshadilhara7.workers.dev/generate";
 let aiHistory=[];
 let aiBillMode=false,aiSpeakEnabled=false,aiVoiceCallMode=false,aiVoiceBusy=false,aiRecognition=null;
 function preferredSinhalaVoice(){
@@ -71,15 +72,49 @@ function startAIListening(){
  r.onend=()=>{if(aiRecognition===r)aiRecognition=null;if(aiVoiceCallMode&&!aiVoiceBusy)setTimeout(startAIListening,450)};
  try{r.start()}catch(e){if(aiRecognition===r)aiRecognition=null;if(aiVoiceCallMode){addAIMessage("මයික්‍රෆෝනය ආරම්භ කළ නොහැකියි. අවසර පරීක්ෂා කරන්න.","assistant");stopAIVoiceCall()}}
 }
-function speakAI(text,onDone){
+let aiVoiceAudio=null,aiVoiceObjectUrl=null,aiSpeakSequence=0;
+function stopAIAudio(){
+ aiSpeakSequence++;
+ if(aiVoiceAudio){aiVoiceAudio.pause();aiVoiceAudio.removeAttribute("src");aiVoiceAudio.load();aiVoiceAudio=null}
+ if(aiVoiceObjectUrl){URL.revokeObjectURL(aiVoiceObjectUrl);aiVoiceObjectUrl=null}
+}
+function speakAIFallback(text,onDone,sequence){
+ if(sequence!==aiSpeakSequence)return;
  if(!("speechSynthesis"in window)){if(onDone)onDone();return}
- if(!aiVoiceCallMode&&!aiSpeakEnabled){if(onDone)onDone();return}
- window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text||""));u.lang="si-LK";u.rate=.9;u.pitch=1.08;
+ const u=new SpeechSynthesisUtterance(String(text||""));u.lang="si-LK";u.rate=.9;u.pitch=1.08;
  const voice=preferredSinhalaVoice();if(voice)u.voice=voice;
- let finished=false;const done=()=>{if(finished)return;finished=true;if(onDone)onDone()};u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);
+ let finished=false;
+ const done=()=>{if(finished||sequence!==aiSpeakSequence)return;finished=true;if(onDone)onDone()};
+ u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);
+}
+async function speakAI(text,onDone){
+ if(!aiVoiceCallMode&&!aiSpeakEnabled){if(onDone)onDone();return}
+ const sequence=++aiSpeakSequence;
+ if("speechSynthesis"in window)window.speechSynthesis.cancel();
+ if(aiVoiceAudio){aiVoiceAudio.pause();aiVoiceAudio=null}
+ if(aiVoiceObjectUrl){URL.revokeObjectURL(aiVoiceObjectUrl);aiVoiceObjectUrl=null}
+ try{
+  const voice=$("aiVoiceSelect")?.value==="F2"?"F2":"F1";
+  const response=await fetch(TTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(text||""),voice})});
+  if(!response.ok){let detail="";try{const e=await response.json();detail=e.error||""}catch(_){}throw new Error(detail||"TTS server "+response.status)}
+  const blob=await response.blob();
+  if(!blob.size)throw new Error("හිස් හඬ ගොනුවක් ලැබුණා.");
+  if(sequence!==aiSpeakSequence)return;
+  const audio=new Audio(URL.createObjectURL(blob));
+  aiVoiceAudio=audio;aiVoiceObjectUrl=audio.src;
+  let finished=false;
+  const done=()=>{if(finished||sequence!==aiSpeakSequence)return;finished=true;if(aiVoiceObjectUrl){URL.revokeObjectURL(aiVoiceObjectUrl);aiVoiceObjectUrl=null}aiVoiceAudio=null;if(onDone)onDone()};
+  audio.onended=done;
+  audio.onerror=()=>{if(sequence!==aiSpeakSequence)return;addAIMessage("නව සිංහල හඬ ධාවනය කළ නොහැකි වුණා. දුරකථනයේ සාමාන්‍ය හඬ භාවිතා කරනවා.","assistant");stopAIAudio();speakAIFallback(text,onDone,aiSpeakSequence)};
+  await audio.play();
+ }catch(error){
+  if(sequence!==aiSpeakSequence)return;
+  addAIMessage("SinhalaVITS හඬ සම්බන්ධතාවයේ ගැටලුවක්. සාමාන්‍ය හඬ භාවිතා කරනවා.","assistant");
+  speakAIFallback(text,onDone,sequence);
+ }
 }
 function stopAIVoiceCall(){
- aiVoiceCallMode=false;aiVoiceBusy=false;stopAIListening();if("speechSynthesis"in window)window.speechSynthesis.cancel();
+ aiVoiceCallMode=false;aiVoiceBusy=false;stopAIListening();if("speechSynthesis"in window)window.speechSynthesis.cancel();stopAIAudio();
  const b=$("aiVoiceCall");if(b){b.classList.remove("active");b.textContent="📞 AI එක්ක කතා කරන්න"}
 }
 function toggleAIVoiceCall(){
