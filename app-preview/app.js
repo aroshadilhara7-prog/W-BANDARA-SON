@@ -132,7 +132,7 @@ function normalizeAIDraft(d){
  if(!t)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ. සැකසුම්වල ඇති නිවැරදි ලොරි අංකය කියන්න.");
  if(!Array.isArray(d.items)||!d.items.length)throw new Error("බඩු වර්ගය සහ කිලෝ ප්‍රමාණය අවශ්‍යයි.");
  const items=d.items.map(x=>{const n=String(x.name||x.item||"").trim(),i=db.items.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),kg=Number(x.kg??x.qty??x.quantity);if(!i)throw new Error("“"+n+"” බඩු වර්ගය මිල ලැයිස්තුවේ නැහැ.");if(!Number.isFinite(kg)||kg<=0)throw new Error("“"+n+"” සඳහා නිවැරදි කිලෝ ප්‍රමාණය කියන්න.");return{item:i,kg}});
- const basins=(Array.isArray(d.basins)?d.basins:[]).map(x=>{const n=String(x.name||x.item||"").trim(),b=db.basins.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),count=Number(x.count??x.qty??x.quantity);if(!b)throw new Error("“"+n+"” බේසම්/කොප්ප වර්ගය හඳුනාගන්න බැහැ.");if(!Number.isFinite(count)||count<0)throw new Error("බේසම්/කොප්ප ගණන නිවැරදි නැහැ.");return{basin:b,count}});
+ const basins=(Array.isArray(d.basins)?d.basins:[]).map(x=>{const n=String(x.name||x.item||"").trim(),b=db.basins.find(y=>y.name.trim().toLowerCase()===n.toLowerCase()),count=Number(x.count??x.qty??x.quantity);if(!b)throw new Error("“"+n+"” බේසම්/කොප්ප වර්ගය හඳුනාගන්න බැහැ.");if(!Number.isInteger(count)||count<0)throw new Error("බේසම්/කොප්ප ගණන සම්පූර්ණ කෑලි ගණනක් විය යුතුයි.");return{basin:b,count}});
  const driver=String(d.driver||d.driverName||t.driver||"").trim();
  const date=String(d.date||todayISO());if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("බිල් දිනය නිවැරදි නැහැ.");
  if(db.bills.some(b=>b.date===date&&b.truckId===t.id))throw new Error("මෙම ලොරියට මේ දිනයේ බිල්පතක් දැනටමත් තිබෙනවා.");
