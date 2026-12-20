@@ -176,11 +176,11 @@ function showAIDraftPreview(n){
 }
 
 function buildAIContext(){
- const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,30).map(b=>{
+ const recent=[...db.bills].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,5).map(b=>{
   const lines=Array.isArray(b.lines)?b.lines:[];
   return {date:b.date,truck:b.truckName,driver:b.driver,
-   items:lines.map(x=>({item:x.name,category:x.category,kg:x.qty,unitPrice:x.price,total:x.amount})),
-   basins:(b.basinLines||[]).map(x=>({item:x.name,count:x.qty,unitPrice:x.price,total:x.amount})),
+   items:lines.slice(0,10).map(x=>({item:x.name,category:x.category,kg:x.qty,unitPrice:x.price,total:x.amount})),
+   basins:(b.basinLines||[]).slice(0,8).map(x=>({item:x.name,count:x.qty,unitPrice:x.price,total:x.amount})),
    scrapTotal:b.totals?.scrap||0,bottleTotal:b.totals?.bottle||0,basinTotal:b.totals?.basin||0,
    advance:b.advance||0,truckHire:b.hire||0,oldDebtDeduction:b.debtDeduction||0,
    paid:b.paidAmount||0,driverDue:b.dueToDriver??0,finalBalance:b.totals?.finalNet||0};
@@ -290,7 +290,7 @@ async function sendAIMessage(event){
  const collectGuide=`\n\nBill collection mode: The user is giving bill details step by step. Return ONLY JSON {"type":"chat","answer":"හරි, ඒ විස්තරයත් සටහන් කරගත්තා. තව කියන්නකෝ."}. Treat truck number, driver name, advance, hire, scrap items in kilograms, bottle items in kilograms, and basin/cup quantities as separate fields of ONE bill. Never treat a driver-name statement during collection as a separate driver-update action. For basin/cup entries use ONLY exact entries and unit prices from context.basinCupPrices; count must be a whole number of individual pieces, never kilograms. If the user says only a generic basin without a size/price, or mentions a price not in the list, ask which exact basin type/price instead of guessing. IMPORTANT: speech recognition may mishear Sinhala numbers and names. Never add any uncertain/misheard amount, price, quantity, or item to the bill details. Echo the doubtful value and ask the user to confirm/correct it; keep it excluded until clearly confirmed. For example, if “105” is heard but it is not a listed basin/cup price, ask whether the user really said Rs.105; do not create a Rs.105 line or map it to another entry. This applies to all bill numbers and item names. Do not interpret a basin/cup count as scrap kg. Keep collecting until the user explicitly asks to prepare the bill.`;
  const prompt=collectingDetails?(message+guide+collectGuide):(billIntent?(message+billGuide+"\n\nඅනිවාර්යයි: පෙර කතාබහේ ආරම්භ කළ බිල්පතේ සියලු විස්තර එකතු කර එකම bill_draft එකක් සාදන්න. JSON පමණක් දෙන්න."):(message+guide));
  try{
-  const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
+  const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-6),context:buildAIContext()})});
   let data={};try{data=await response.json()}catch(_){}
   if(!response.ok||!data.answer)throw new Error(data.error||"AI සේවාවෙන් පිළිතුරක් ලැබුණේ නැහැ.");
   aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});aiHistory=aiHistory.slice(-10);
