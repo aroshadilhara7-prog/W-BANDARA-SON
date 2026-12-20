@@ -140,20 +140,39 @@ function normalizeAIDraft(d){
  return{truck:t,driver,date,items,basins,advance:num("advance"),hire:num("hire",Number($("hire").value)||0),debtDeduction:num("debtDeduction"),paidAmount:num("paidAmount"),note:String(d.note||"")};
 }
 function showAIDraftPreview(n){
- const goods=n.items.reduce((s,x)=>s+x.kg*x.item.price,0),basin=n.basins.reduce((s,x)=>s+x.count*x.basin.price,0);
- const net=goods-basin-n.advance-n.hire,maxDed=Math.min(Math.max(0,net),outstanding(n.truck.id));
- const rows=n.items.map(x=>x.item.name+" — "+x.kg+" kg × "+money(x.item.price)+"/kg = "+money(x.kg*x.item.price));
- n.basins.forEach(x=>rows.push(x.basin.name+" — "+x.count+" × "+money(x.basin.price)));
- rows.push("බඩු එකතුව: "+money(goods),"බේසම්/කොප්ප: "+money(basin),"අත්තිකාරම්: "+money(n.advance),"ලොරි කුලිය: "+money(n.hire),"පරණ ණය අඩුකිරීම: "+money(n.debtDeduction),"අවසන් ශේෂය: "+money(Math.abs(net-n.debtDeduction)));
+ const scrap=n.items.filter(x=>x.item.category==="scrap").reduce((v,x)=>v+x.kg*x.item.price,0);
+ const bottle=n.items.filter(x=>x.item.category==="bottle").reduce((v,x)=>v+x.kg*x.item.price,0);
+ const basinLines=n.basins.map(x=>({name:x.basin.name,qty:x.count,price:x.basin.price,amount:x.count*x.basin.price}));
+ const basin=basinLines.reduce((v,x)=>v+x.amount,0),goodsTotal=scrap+bottle;
+ const issued=n.advance+n.hire+basin,baseNet=goodsTotal-issued,oldDebt=outstanding(n.truck.id);
+ const maxDeduction=Math.min(Math.max(0,baseNet),oldDebt),finalNet=baseNet-n.debtDeduction;
+ const providedTotal=issued+n.debtDeduction,dueToDriver=Math.max(0,Math.max(0,finalNet)-n.paidAmount);
+ const totals={scrap,bottle,goodsTotal,basin,advance:n.advance,hire:n.hire,issued,providedTotal,baseNet,deduction:n.debtDeduction,finalNet,oldDebt,maxDeduction,paid:n.paidAmount,dueToDriver};
+ const lines=n.items.map(x=>({name:x.item.name,category:x.item.category,qty:x.kg,unit:"kg",price:x.item.price,amount:x.kg*x.item.price}));
+ const draftBill={id:"ai-draft",date:n.date,truckId:n.truck.id,truckName:n.truck.name,driver:n.driver||n.truck.driver||"",advance:n.advance,hire:n.hire,basinLines,lines,debtDeduction:n.debtDeduction,paidAmount:n.paidAmount,dueToDriver,paymentEvents:[],paymentStatus:finalNet<0?"driver_owes":finalNet===0?"balanced":dueToDriver<=0?"paid":n.paidAmount>0?"partial":"pending",note:n.note,totals};
  const card=document.createElement("div");card.className="ai-bubble assistant ai-draft-preview";
- const b=document.createElement("b");b.textContent="බිල් කෙටුම්පත — පරීක්ෂා කරන්න";card.appendChild(b);
- const p=document.createElement("p");p.textContent="ලොරිය: "+n.truck.name+" · රියදුරු: "+(n.driver||"නම නැත")+" · දිනය: "+n.date+"\n"+rows.join("\n");card.appendChild(p);
- if(n.debtDeduction>maxDed)p.textContent+="\n⚠️ ණය අඩුකිරීම අවසර ලැබෙන සීමාව ඉක්මවයි.";
- if(n.paidAmount>Math.max(0,net-n.debtDeduction))p.textContent+="\n⚠️ ගෙවූ මුදල ගෙවිය යුතු මුදලට වඩා වැඩියි.";
- const ok=document.createElement("button");ok.type="button";ok.className="btn-primary";ok.textContent="තහවුරු කර බිල්පත සුරකින්න";
- ok.onclick=()=>{try{$("truckSelect").value=n.truck.id;$("driverName").value=n.driver||n.truck.driver||"";$("billDate").value=n.date;$("advance").value=n.advance;$("hire").value=n.hire;$("debtDeduction").value=n.debtDeduction;$("paidAmount").value=n.paidAmount;$("billNote").value=n.note;$("scrapRows").innerHTML="";$("bottleRows").innerHTML="";n.items.forEach(x=>{const r=addItemRow(x.item.category,x.item.id);r.querySelector(".qty").value=x.kg});drawBasins();n.basins.forEach(x=>{const r=[...$("basinRows").querySelectorAll(".basin-row")].find(y=>y.dataset.id===x.basin.id);if(r)r.querySelector("input").value=x.count});const totals=calculate();if(totals.deduction>totals.maxDeduction)throw new Error("පරණ ණයෙන් අඩු කරන මුදල අවසර ලැබෙන උපරිමයට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");if(totals.paid>Math.max(0,totals.finalNet))throw new Error("ගෙවූ මුදල රියදුරුට ගෙවිය යුතු මුදලට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");switchTab("bill");saveBill();ok.disabled=true}catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
+ const heading=document.createElement("b");heading.textContent="ඔබේ ඇප් එකේ නිල බිල් ආකෘතිය — කෙටුම්පත";card.appendChild(heading);
+ const frame=document.createElement("iframe");frame.title="බිල් කෙටුම්පත";frame.setAttribute("sandbox","allow-same-origin");frame.style.cssText="display:block;width:100%;height:900px;border:1px solid #d8e1da;border-radius:10px;background:#fff;margin-top:10px";frame.srcdoc=billHTML(draftBill);card.appendChild(frame);
+ if(n.debtDeduction>maxDeduction){const warn=document.createElement("p");warn.textContent="⚠️ පරණ ණයෙන් අඩු කළ මුදල අවසර ලැබෙන සීමාව ඉක්මවයි.";card.appendChild(warn)}
+ if(n.paidAmount>Math.max(0,finalNet)){const warn=document.createElement("p");warn.textContent="⚠️ ගෙවූ මුදල ගෙවිය යුතු මුදලට වඩා වැඩියි.";card.appendChild(warn)}
+ const actions=document.createElement("div");actions.className="ai-draft-actions";
+ const ok=document.createElement("button");ok.type="button";ok.className="btn-primary";ok.textContent="තහවුරු කර මේ බිල් ආකෘතියෙන් සුරකින්න";
+ ok.onclick=()=>{try{
+  $("truckSelect").value=n.truck.id;
+  n.truck.driver=n.driver||n.truck.driver||"";
+  $("driverName").value=n.truck.driver;
+  persist();
+  $("billDate").value=n.date;$("advance").value=n.advance;$("hire").value=n.hire;$("debtDeduction").value=n.debtDeduction;$("paidAmount").value=n.paidAmount;$("billNote").value=n.note;
+  $("scrapRows").innerHTML="";$("bottleRows").innerHTML="";
+  n.items.forEach(x=>{const r=addItemRow(x.item.category,x.item.id);r.querySelector(".qty").value=x.kg});
+  drawBasins();n.basins.forEach(x=>{const r=[...$("basinRows").querySelectorAll(".basin-row")].find(y=>y.dataset.id===x.basin.id);if(r)r.querySelector("input").value=x.count});
+  const totalsNow=calculate();
+  if(totalsNow.deduction>totalsNow.maxDeduction)throw new Error("පරණ ණයෙන් අඩු කරන මුදල අවසර ලැබෙන උපරිමයට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");
+  if(totalsNow.paid>Math.max(0,totalsNow.finalNet))throw new Error("ගෙවූ මුදල රියදුරුට ගෙවිය යුතු මුදලට වඩා වැඩියි. මුදල නිවැරදි කරන්න.");
+  switchTab("bill");saveBill();ok.disabled=true;
+ }catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn-light";cancel.textContent="අවලංගු කරන්න";cancel.onclick=()=>card.remove();
- const actions=document.createElement("div");actions.className="ai-draft-actions";actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;
+ actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;
 }
 
 function buildAIContext(){
@@ -263,12 +282,12 @@ async function sendAIMessage(event){
  "දත්ත වෙනස් කරන කිසිම ක්‍රියාවක් තනිවම කරන්න එපා; app එකේ confirmation preview එකක් පෙන්වන්න. නිශ්චිත ලොරිය/බඩු/මුදල නැත්නම් guess නොකර ප්‍රශ්නයක් අහන්න. බිල්පතේ මිල සහ එකතු app එකෙන් ගණනය වේ.\n\n";
  const billGuide="\n\nBill draft mode: return ONLY JSON type bill_draft. Use ALL bill details from recent conversation history, not only the latest message. Create a draft only when the user explicitly asks to make/prepare the bill. Do not invent missing details. Match spoken variants: ඇල්මීනියං/ඇලුමිනියම් = ඇලුමිනියම්; තබ/තඹ = තඹ. Use exact current item and truck names. If an essential detail is missing, return type chat and ask naturally for only that detail. Schema: "+'{"type":"bill_draft","truck":"exact truck","driver":"driver name","date":"YYYY-MM-DD","items":[{"name":"යකඩ","kg":10}],"basins":[],"advance":0,"hire":0,"debtDeduction":0,"paidAmount":0,"note":"","missing":[],"answer":"බිල් කෙටුම්පත සකස් කළා"}';
  const recentUserText=aiHistory.filter(x=>x.role==="user").slice(-8).map(x=>x.content).join(" ");
- const startsBillCollection=/(මම.{0,40}බිල්.{0,35}(කියන්නම්|විස්තර)|බිල්.{0,35}(විස්තර|කියන්නම්).{0,35}(අහගෙන|ඉන්න)|විස්තර ටික.*කියන්නම්)/i.test(message);
+ const startsBillCollection=/(මම.{0,60}බිල්.{0,60}(කියන්නම්|විස්තර)|මට.{0,35}බිල්.{0,60}(හදාගන්න|හදන්න|විස්තර)|බිල්.{0,70}(විස්තර|කියන්නම්|අහගෙන)|විස්තර.{0,50}(බිල්|කියන්නම්))/i.test(message);
  if(startsBillCollection){aiBillCollecting=true;aiBillMode=true;$("aiBillMode").classList.add("active");$("aiBillMode").textContent="✓ බිල් විස්තර අහගෙන ඉන්නවා";$("aiInput").placeholder="බිල් විස්තර එකින් එක කියන්න..."}
  const finalBillRequest=/(බිල්.*(හද|සකස්)|හදලා දෙන්න|බිල්පත.*(හද|සකස්)|දැන්.*හදන්න)/i.test(message);
  const collectingDetails=aiBillCollecting&&!finalBillRequest;
  const billIntent=!collectingDetails&&(aiBillMode||/(බිල්|බිල්පත|bill)/i.test(message)||(/(ලොරිය|රියදුරු|හසන්ත)/.test(recentUserText)&&/(කිලෝ|kg|දාපන්|දමන්න|අත්තිකාරම්|හයර්)/i.test(message)));
- const collectGuide=`\n\nBill collection mode: The user is giving bill details step by step. Return ONLY JSON {"type":"chat","answer":"හා, කියන්න. මම විස්තර ටික සටහන් කරගෙන ඉන්නම්."}. Acknowledge the latest detail naturally and invite the next detail. NEVER return bill_draft until the user explicitly says to make the bill. Use the conversation history to understand that these details belong to one bill.`;
+ const collectGuide=`\n\nBill collection mode: The user is giving bill details step by step. Return ONLY JSON {"type":"chat","answer":"හරි, ඒ විස්තරයත් සටහන් කරගත්තා. තව කියන්නකෝ."}. Treat truck number, driver name, advance, hire, scrap items in kilograms, bottle items in kilograms, and basin/cup quantities as separate fields of ONE bill. Never treat a driver-name statement during collection as a separate driver-update action. For basin/cup entries use ONLY exact entries and unit prices from context.basinCupPrices; count must be a whole number of individual pieces, never kilograms. If the user says only a generic basin without a size/price, or mentions a price not in the list, ask which exact basin type/price instead of guessing. Do not interpret a basin/cup count as scrap kg. Keep collecting until the user explicitly asks to prepare the bill.`;
  const prompt=collectingDetails?(message+guide+collectGuide):(billIntent?(message+billGuide+"\n\nඅනිවාර්යයි: පෙර කතාබහේ ආරම්භ කළ බිල්පතේ සියලු විස්තර එකතු කර එකම bill_draft එකක් සාදන්න. JSON පමණක් දෙන්න."):(message+guide));
  try{
   const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
@@ -288,7 +307,7 @@ async function sendAIMessage(event){
  finally{$("aiSend").disabled=false;if(!aiVoiceCallMode)input.focus();$("aiMessages").scrollTop=$("aiMessages").scrollHeight}
 }
 $("aiForm").addEventListener("submit",sendAIMessage);
-$("aiBillMode").onclick=()=>{aiBillMode=!aiBillMode;$("aiBillMode").classList.toggle("active",aiBillMode);$("aiBillMode").textContent=aiBillMode?"✓ බිල් සකස් කිරීම ON":"＋ බිල්පතක් හදන්න";$("aiInput").placeholder=aiBillMode?"උදා: ABC 1234 ලොරියට යකඩ 25 kg, බැරල් 10 kg...":"AI වෙත පණිවිඩය ලියන්න"};
+$("aiBillMode").onclick=()=>{aiBillMode=!aiBillMode;aiBillCollecting=aiBillMode;$("aiBillMode").classList.toggle("active",aiBillMode);$("aiBillMode").textContent=aiBillMode?"✓ බිල් විස්තර අහගෙන ඉන්නවා":"＋ බිල්පතක් හදන්න";$("aiInput").placeholder=aiBillMode?"බිල් විස්තර එකින් එක කියන්න...":"AI වෙත පණිවිඩය ලියන්න"};
 $("aiMic").onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){addAIMessage("මෙම Browser/App එකේ හඬ හඳුනාගැනීම සහාය නොදක්වයි. Chrome Browser එකෙන් උත්සාහ කරන්න.","assistant");return}const r=new R();r.lang="si-LK";r.interimResults=false;r.maxAlternatives=1;$("aiMic").disabled=true;r.onresult=e=>{$("aiInput").value=e.results[0][0].transcript;$("aiInput").focus()};r.onerror=e=>addAIMessage("මයික්‍රෆෝන ගැටලුවක්: "+e.error,"assistant");r.onend=()=>$("aiMic").disabled=false;try{r.start()}catch(e){$("aiMic").disabled=false;addAIMessage("මයික්‍රෆෝනය ආරම්භ කළ නොහැකියි. අවසර පරීක්ෂා කරන්න.","assistant")}};
 $("aiSpeak").onclick=()=>{aiSpeakEnabled=!aiSpeakEnabled;$("aiSpeak").classList.toggle("active",aiSpeakEnabled);$("aiSpeak").textContent=aiSpeakEnabled?"🔊 හඬ පිළිතුරු ON":"🔈 හඬින් අහන්න OFF";if(!aiSpeakEnabled&&"speechSynthesis"in window&&!aiVoiceCallMode)window.speechSynthesis.cancel()};
 $("aiVoiceCall").onclick=toggleAIVoiceCall;
