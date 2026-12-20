@@ -1,0 +1,29 @@
+name: Validate Easy Business AI Preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app-preview/**'
+      - '.github/workflows/validate-app-preview.yml'
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app-preview/app.js
+          node --check app-preview/sw.js
+      - name: Check required app files and AI controls
+        run: |
+          test -s app-preview/index.html
+          test -s app-preview/styles.css
+          test -s app-preview/manifest.json
+          grep -q 'id="aiVoiceSelect"' app-preview/index.html
+          grep -q 'payment_draft' app-preview/app.js
+          grep -q 'price_draft' app-preview/app.js
+          grep -q 'bill_draft' app-preview/app.js
