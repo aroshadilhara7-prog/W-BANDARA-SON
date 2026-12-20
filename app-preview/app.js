@@ -220,7 +220,9 @@ function startAIBillSession(){
 function mergeAIBillSession(d){
  if(!aiBillSession)startAIBillSession();const b=d.bill&&typeof d.bill==="object"?d.bill:d;
  for(const k of ["truck","driver","date","advance","hire","debtDeduction","paidAmount","note"]){const aliases={truck:"truckName",driver:"driverName"};const v=b[k]??b[aliases[k]];if(v!==undefined&&v!==null&&v!=="")aiBillSession[k]=v}
- for(const k of ["items","basins"])if(Array.isArray(b[k])){const m=new Map((aiBillSession[k]||[]).map(x=>[String(x.name||"").toLowerCase(),x]));for(const x of b[k]){const name=String(x.name||x.item||"").trim();if(name)m.set(name.toLowerCase(),k==="items"?{name,kg:x.kg??x.qty??x.quantity}:{name,count:x.count??x.qty??x.quantity})}aiBillSession[k]=[...m.values()]}\n for(const name of (b.removeItems||[]))aiBillSession.items=aiBillSession.items.filter(x=>x.name.toLowerCase()!==String(name).toLowerCase());\n for(const name of (b.removeBasins||[]))aiBillSession.basins=aiBillSession.basins.filter(x=>x.name.toLowerCase()!==String(name).toLowerCase());
+ for(const k of ["items","basins"])if(Array.isArray(b[k])){const m=new Map((aiBillSession[k]||[]).map(x=>[String(x.name||"").toLowerCase(),x]));for(const x of b[k]){const name=String(x.name||x.item||"").trim();if(name)m.set(name.toLowerCase(),k==="items"?{name,kg:x.kg??x.qty??x.quantity}:{name,count:x.count??x.qty??x.quantity})}aiBillSession[k]=[...m.values()]}
+ for(const name of (b.removeItems||[]))aiBillSession.items=aiBillSession.items.filter(x=>x.name.toLowerCase()!==String(name).toLowerCase());
+ for(const name of (b.removeBasins||[]))aiBillSession.basins=aiBillSession.basins.filter(x=>x.name.toLowerCase()!==String(name).toLowerCase());
 }
 function populateAIBillForm(n){
  const t=n.truck||db.trucks.find(x=>x.name.toLowerCase()===String(n.truckName||"").toLowerCase());if(t)$("truckSelect").value=t.id;
