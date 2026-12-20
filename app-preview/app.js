@@ -140,6 +140,7 @@ function normalizeAIDraft(d){
  return{truck:t,driver,date,items,basins,advance:num("advance"),hire:num("hire",Number($("hire").value)||0),debtDeduction:num("debtDeduction"),paidAmount:num("paidAmount"),note:String(d.note||"")};
 }
 function showAIDraftPreview(n){
+ populateAIBillForm(n);
  const scrap=n.items.filter(x=>x.item.category==="scrap").reduce((v,x)=>v+x.kg*x.item.price,0);
  const bottle=n.items.filter(x=>x.item.category==="bottle").reduce((v,x)=>v+x.kg*x.item.price,0);
  const basinLines=n.basins.map(x=>({name:x.basin.name,qty:x.count,price:x.basin.price,amount:x.count*x.basin.price}));
@@ -172,7 +173,7 @@ function showAIDraftPreview(n){
   switchTab("bill");saveBill();ok.disabled=true;
  }catch(e){alert(e.message||"බිල්පත සකස් කිරීමේ දෝෂයක්.")}};
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn-light";cancel.textContent="අවලංගු කරන්න";cancel.onclick=()=>card.remove();
- actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;
+ actions.append(ok,cancel);card.appendChild(actions);$("aiMessages").appendChild(card);$("aiMessages").scrollTop=$("aiMessages").scrollHeight;pendingAIAction={card,confirm:()=>ok.click(),cancel:()=>cancel.click()};
 }
 
 function buildAIContext(){
@@ -210,6 +211,54 @@ function addAIMessage(content,role){
  return el;
 }
 let pendingAIAction=null;
+
+let aiBillSession=null;
+function startAIBillSession(){
+ aiBillSession={truck:"",driver:"",date:todayISO(),items:[],basins:[],advance:0,hire:2500,debtDeduction:0,paidAmount:0,note:""};
+ aiBillCollecting=true;aiBillMode=true;$("aiBillMode").classList.add("active");$("aiBillMode").textContent="✓ බිල් විස්තර අහගෙන ඉන්නවා";$("aiInput").placeholder="බිල් විස්තර එකින් එක කියන්න...";
+ switchTab("bill");resetBillForm();
+}
+function mergeAIBillSession(d){
+ if(!aiBillSession)startAIBillSession();const b=d.bill&&typeof d.bill==="object"?d.bill:d;
+ for(const k of ["truck","driver","date","advance","hire","debtDeduction","paidAmount","note"]){const aliases={truck:"truckName",driver:"driverName"};const v=b[k]??b[aliases[k]];if(v!==undefined&&v!==null&&v!=="")aiBillSession[k]=v}
+ for(const k of ["items","basins"])if(Array.isArray(b[k])){const m=new Map((aiBillSession[k]||[]).map(x=>[String(x.name||"").toLowerCase(),x]));for(const x of b[k]){const name=String(x.name||x.item||"").trim();if(name)m.set(name.toLowerCase(),k==="items"?{name,kg:x.kg??x.qty??x.quantity}:{name,count:x.count??x.qty??x.quantity})}aiBillSession[k]=[...m.values()]}
+}
+function populateAIBillForm(n){
+ const t=n.truck||db.trucks.find(x=>x.name.toLowerCase()===String(n.truckName||"").toLowerCase());if(t)$("truckSelect").value=t.id;
+ $("billDate").value=n.date||todayISO();$("driverName").value=n.driver||t?.driver||"";
+ $("advance").value=Number(n.advance)||0;$("hire").value=Number(n.hire)||0;$("debtDeduction").value=Number(n.debtDeduction)||0;$("paidAmount").value=Number(n.paidAmount)||0;$("billNote").value=n.note||"";
+ $("scrapRows").innerHTML="";$("bottleRows").innerHTML="";
+ (n.items||[]).forEach(x=>{const item=x.item||db.items.find(i=>i.name.toLowerCase()===String(x.name||"").toLowerCase());if(item){const r=addItemRow(item.category,item.id);r.querySelector(".qty").value=x.kg??x.qty??0}});
+ if(!(n.items||[]).length){addItemRow("scrap");addItemRow("bottle")}
+ drawBasins();(n.basins||[]).forEach(x=>{const b=x.basin||db.basins.find(y=>y.name.toLowerCase()===String(x.name||"").toLowerCase());const r=b&&[...$("basinRows").querySelectorAll(".basin-row")].find(y=>y.dataset.id===b.id);if(r)r.querySelector("input").value=x.count??x.qty??0});calculate();
+}
+function renderAIBillSession(){if(!aiBillSession)return;const t=db.trucks.find(x=>x.name.trim().toLowerCase()===String(aiBillSession.truck||"").trim().toLowerCase());populateAIBillForm({truck:t,driver:aiBillSession.driver,date:aiBillSession.date,items:aiBillSession.items,basins:aiBillSession.basins,advance:aiBillSession.advance,hire:aiBillSession.hire,debtDeduction:aiBillSession.debtDeduction,paidAmount:aiBillSession.paidAmount,note:aiBillSession.note})}
+function buildAIControlContext(){const x=buildAIContext();return{business:x.business,localDate:x.localDate,trucks:x.trucks,currentItemPrices:x.currentItemPrices,basinCupPrices:x.basinCupPrices,totalOutstandingDebt:x.totalOutstandingDebt,currentMonth:x.currentMonth,allTimeTotals:x.allTimeTotals,recentBills:x.recentBills.slice(0,3),activeBill:aiBillSession}}
+function exactAIItem(n){return db.items.find(x=>x.name.trim().toLowerCase()===String(n||"").trim().toLowerCase())}
+function exactAIBasin(n){return db.basins.find(x=>x.name.trim().toLowerCase()===String(n||"").trim().toLowerCase())}
+function localAIPriceAnswer(message){const q=String(message||"").toLowerCase();if(!/(මිල|රේට්|rate|කීයද|කීයයි|බලල කිය)/i.test(q))return false;const i=db.items.find(x=>q.includes(x.name.toLowerCase()));if(i){const a=i.name+" වල දැනට තියෙන මිල "+money(i.price)+"/kgයි.";addAIMessage(a,"assistant");speakAI(a);return true}const b=db.basins.find(x=>q.includes(x.name.toLowerCase()));if(b){const a=b.name+" එකක මිල "+money(b.price)+"යි.";addAIMessage(a,"assistant");speakAI(a);return true}return false}
+function applyAIItemAction(d){
+ const op=String(d.operation||d.action||"update").toLowerCase(),old=exactAIItem(d.item||d.oldName||d.name),name=String(d.name||d.newName||d.item||"").trim(),price=Number(d.price),cat=d.category==="bottle"?"bottle":d.category==="scrap"?"scrap":old?.category;
+ if(op==="add"){if(!name||!Number.isFinite(price)||price<0||!cat)throw new Error("බඩු නම, මිල සහ පරණ බඩුද බෝතල්ද කියලා කියන්න.");if(db.items.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw new Error("මෙම බඩු වර්ගය දැනටමත් තිබෙනවා.");showAIActionPreview("අලුත් බඩු වර්ගයක් එක් කරන්න",name+" · "+money(price)+"/kg · "+cat,()=>{db.items.push({id:uid(),name,price,category:cat});if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawPrices();refreshItemOptions()});return}
+ if(!old)throw new Error("මිල ලැයිස්තුවේ ඇති නිවැරදි බඩු නම කියන්න.");
+ if(op==="delete"){showAIActionPreview("බඩු වර්ගය ඉවත් කරන්න",old.name+" වත්මන් මිල ලැයිස්තුවෙන් ඉවත් වේ. පැරණි බිල් වෙනස් නොවේ.",()=>{db.items=db.items.filter(x=>x.id!==old.id);if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawPrices();refreshItemOptions()});return}
+ if(!Number.isFinite(price)||price<0||!name)throw new Error("අලුත් නම සහ කිලෝ මිල අවශ්‍යයි.");showAIActionPreview("බඩු විස්තර වෙනස් කරන්න",old.name+" → "+name+"\nපැරණි මිල "+money(old.price)+" /kg\nඅලුත් මිල "+money(price)+" /kg",()=>{old.name=name;old.price=price;old.category=cat;if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawPrices();refreshItemOptions();calculate()});
+}
+function applyAIBasinAction(d){
+ const op=String(d.operation||d.action||"update").toLowerCase(),old=exactAIBasin(d.item||d.oldName||d.name),name=String(d.name||d.newName||d.item||"").trim(),price=Number(d.price);
+ if(op==="add"){if(!name||!Number.isFinite(price)||price<0)throw new Error("නම සහ එකක මිල අවශ්‍යයි.");if(db.basins.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw new Error("එම වර්ගය දැනටමත් තිබෙනවා.");showAIActionPreview("බේසම්/කොප්ප වර්ගයක් එක් කරන්න",name+" · "+money(price),()=>{db.basins.push({id:uid(),name,price});if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawPrices();drawBasins();calculate()});return}
+ if(!old)throw new Error("එම බේසම්/කොප්ප වර්ගය හඳුනාගන්න බැහැ.");
+ if(op==="delete"){showAIActionPreview("බේසම්/කොප්ප වර්ගය ඉවත් කරන්න",old.name+" මිල ලැයිස්තුවෙන් ඉවත් වේ.",()=>{db.basins=db.basins.filter(x=>x.id!==old.id);if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawPrices();drawBasins();calculate()});return}
+ if(!Number.isFinite(price)||price<0)throw new Error("නිවැරදි එකක මිලක් කියන්න.");showAIActionPreview("බේසම්/කොප්ප මිල වෙනස් කරන්න",old.name+" · "+money(old.price)+" → "+money(price),()=>{old.price=price;if(name)old.name=name;if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawPrices();drawBasins();calculate()});
+}
+function applyAITruckAction(d){
+ const op=String(d.operation||d.action||"update").toLowerCase(),old=aiTruck(d.truck||d.oldName||d.name),name=String(d.name||d.newName||d.truck||"").trim(),driver=String(d.driver||"").trim();
+ if(op==="add"){if(!name)throw new Error("ලොරි අංකය අවශ්‍යයි.");if(db.trucks.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw new Error("මෙම ලොරිය දැනටමත් තිබෙනවා.");showAIActionPreview("අලුත් ලොරියක් එක් කරන්න",name+" · "+(driver||"රියදුරු නම නැත"),()=>{db.trucks.push({id:uid(),name,driver});if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawTrucks();drawDebts();renderDashboard()});return}
+ if(!old)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ.");
+ if(op==="delete"){if(outstanding(old.id)>0||db.bills.some(b=>b.truckId===old.id))throw new Error("ණය හෝ පැරණි බිල්පත් ඇති ලොරියක් ඉවත් කළ නොහැකියි.");showAIActionPreview("ලොරිය ඉවත් කරන්න",old.name+" ලැයිස්තුවෙන් ඉවත් වේ.",()=>{db.trucks=db.trucks.filter(x=>x.id!==old.id);if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawTrucks();drawDebts();renderDashboard()});return}
+ if(!name&&!driver)throw new Error("වෙනස් කළ යුතු විස්තර කියන්න.");showAIActionPreview("ලොරි විස්තර වෙනස් කරන්න",old.name+" → "+(name||old.name)+"\nරියදුරු: "+(driver||old.driver),()=>{if(name)old.name=name;if(driver)old.driver=driver;if(!persist())throw new Error("සුරැකීම අසාර්ථකයි");drawTrucks();drawDebts();renderDashboard();renderHistory()});
+}
+
 function aiTruck(name){const n=String(name||"").trim().toLowerCase();return db.trucks.find(t=>t.name.trim().toLowerCase()===n)}
 function showAIActionPreview(title,details,commit){
  const card=document.createElement("div");card.className="ai-bubble assistant ai-draft-preview";
@@ -230,7 +279,7 @@ function handleAICommand(d){
   const tab=String(d.tab||"").toLowerCase();if(!["bill","history","debts","reports","manage","ai"].includes(tab))throw new Error("ඇප් එකේ එම කොටස හඳුනාගන්න බැහැ.");
   switchTab(tab);const text=answer||"ඔයා ඉල්ලපු කොටසට ගියා.";addAIMessage(text,"assistant");speakAI(text,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});return
  }
- if(d.type==="bill_draft"){const n=normalizeAIDraft(d);aiBillCollecting=false;aiBillMode=false;$("aiBillMode").classList.remove("active");$("aiBillMode").textContent="＋ බිල්පතක් හදන්න";$("aiInput").placeholder="AI වෙත පණිවිඩය ලියන්න";showAIDraftPreview(n);if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return}
+ if(d.type==="bill_draft"){const merged={...d};if(aiBillSession){if(!merged.truck)merged.truck=aiBillSession.truck;if(!merged.driver)merged.driver=aiBillSession.driver;if(!merged.items?.length)merged.items=aiBillSession.items;if(!merged.basins?.length)merged.basins=aiBillSession.basins;for(const k of ["date","advance","hire","debtDeduction","paidAmount","note"])if(merged[k]===undefined||merged[k]===null)merged[k]=aiBillSession[k]}const n=normalizeAIDraft(merged);aiBillCollecting=false;aiBillMode=false;$("aiBillMode").classList.remove("active");$("aiBillMode").textContent="＋ බිල්පතක් හදන්න";$("aiInput").placeholder="AI වෙත පණිවිඩය ලියන්න";showAIDraftPreview(n);if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return}
  if(d.type==="payment_draft"){
   const t=aiTruck(d.truck),amount=Number(d.amount);if(!t)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ.");const balance=outstanding(t.id);
   if(!Number.isFinite(amount)||amount<=0||amount>balance)throw new Error("ගෙවීම ධන මුදලක් විය යුතු අතර "+money(balance)+" ණය ශේෂය ඉක්මවන්න බැහැ.");
@@ -259,6 +308,10 @@ function handleAICommand(d){
    t.driver=driver;if(!persist())throw new Error("දත්ත සුරැකීමට නොහැකි වුණා.");drawTrucks();drawDebts();renderDashboard();
   });if(aiVoiceCallMode)speakAI("රියදුරුගේ නම වෙනස් කිරීම සූදානම්. තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return
  }
+ if(d.type==="bill_collect"){mergeAIBillSession(d);renderAIBillSession();const a=String(d.answer||"හරි, ඒ විස්තරයත් බිල්පතට සටහන් කළා. තව කියන්නකෝ.");addAIMessage(a,"assistant");speakAI(a,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});return}
+ if(d.type==="item_draft"){applyAIItemAction(d);return}
+ if(d.type==="basin_draft"){applyAIBasinAction(d);return}
+ if(d.type==="truck_manage_draft"){applyAITruckAction(d);return}
  if(d.type==="truck_draft"){
   const name=String(d.truck||d.name||"").trim(),driver=String(d.driver||"").trim();if(!name)throw new Error("ලොරි අංකය කියන්න.");if(db.trucks.some(t=>t.name.toLowerCase()===name.toLowerCase()))throw new Error("මෙම ලොරි අංකය දැනටමත් තිබෙනවා.");
   showAIActionPreview("අලුත් ලොරියක් එක් කිරීම තහවුරු කරන්න","ලොරි අංකය: "+name+"\nරියදුරු: "+(driver||"නම නැත"),()=>{
