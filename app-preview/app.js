@@ -268,13 +268,14 @@ async function sendAIMessage(event){
   if(!response.ok||!data.answer)throw new Error(data.error||"AI සේවාවෙන් පිළිතුරක් ලැබුණේ නැහැ.");
   aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});aiHistory=aiHistory.slice(-10);
   try{
-   const d=parseAIDraft(data.answer);waiting.remove();
+   const d=parseAIDraft(data.answer);
    if(aiBillMode&&d.type!=="bill_draft")throw new Error("බිල් කෙටුම්පතක් ලැබුණේ නැහැ.");
    if(d.type==="bill_draft"||d.type==="chat"||d.type==="navigate"||d.type==="payment_draft"||d.type==="debt_draft"||d.type==="price_draft"||d.type==="driver_draft"||d.type==="truck_draft")handleAICommand(d);
    else {const text=String(d.answer||"AI පිළිතුර තේරුම් ගන්න බැරි වුණා.");addAIMessage(text,"assistant");speakAI(text,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}})}
+   waiting.remove();
   }catch(parseError){
-   if(aiBillMode)throw parseError;
-   waiting.textContent=data.answer;speakAI(data.answer,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});
+   waiting.remove();const message=String(parseError.message||parseError);addAIMessage(message,"assistant");
+   speakAI(message,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});
   }
  }catch(error){const msg="AI සම්බන්ධතාවයේ ගැටලුවක්: "+String(error.message||error)+"\nඅන්තර්ජාලය සහ AI සේවාව පරීක්ෂා කරන්න.";waiting.textContent=msg;if(aiVoiceCallMode)speakAI("සමාවෙන්න, දැන් සම්බන්ධතාවයේ පොඩි ගැටලුවක් තියෙනවා. ආයෙත් කියන්නකෝ.",()=>{aiVoiceBusy=false;startAIListening()})}
  finally{$("aiSend").disabled=false;if(!aiVoiceCallMode)input.focus();$("aiMessages").scrollTop=$("aiMessages").scrollHeight}
