@@ -3,7 +3,7 @@ name: Build WebIntoApp ZIP
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/ai-voice-bill-drafts]
     paths:
       - 'index.html'
       - 'app.js'
