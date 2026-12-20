@@ -53,7 +53,7 @@ function importBackup(file){const reader=new FileReader();reader.onload=()=>{try
 const AI_ENDPOINT="https://wbson-ai.aroshadilhara7.workers.dev/chat";
 const TTS_ENDPOINT="https://wbson-tts.aroshadilhara7.workers.dev/generate";
 let aiHistory=[];
-let aiBillMode=false,aiSpeakEnabled=false,aiVoiceCallMode=false,aiVoiceBusy=false,aiRecognition=null;
+let aiBillMode=false,aiBillCollecting=false,aiSpeakEnabled=false,aiVoiceCallMode=false,aiVoiceBusy=false,aiRecognition=null;
 function preferredSinhalaVoice(){
  if(!("speechSynthesis"in window))return null;
  const voices=window.speechSynthesis.getVoices()||[];
@@ -125,7 +125,7 @@ function toggleAIVoiceCall(){
  const hello="ආයුබෝවන්! කියන්නකෝ, මම අහගෙන ඉන්නේ. බිල්පත්, බඩු මිල, ලොරි ගිණුම් ගැන ඕන දෙයක් අහන්න.";addAIMessage(hello,"assistant");
  speakAI(hello,()=>{aiVoiceBusy=false;startAIListening()});
 }
-function parseAIDraft(answer){const raw=String(answer||"").replace(/```(?:json)?/gi,"").trim(),first=raw.indexOf("{"),last=raw.lastIndexOf("}");if(first<0||last<=first)throw new Error("AI පිළිතුරෙන් බිල් දත්ත හඳුනාගත නොහැකි වුණා. නැවත කියන්න.");return JSON.parse(raw.slice(first,last+1))}
+function parseAIDraft(answer){const raw=String(answer||"").replace(/```(?:json)?/gi,"").replace(/```/g,"").trim(),first=raw.indexOf("{"),last=raw.lastIndexOf("}");if(first<0||last<=first)return{type:"chat",answer:raw||"හා, කියන්නකෝ. මම අහගෙන ඉන්නම්."};try{return JSON.parse(raw.slice(first,last+1))}catch(_){return{type:"chat",answer:raw||"හා, කියන්නකෝ. මම අහගෙන ඉන්නම්."}}}
 function normalizeAIDraft(d){
  if(d.missing&&d.missing.length)throw new Error("තව විස්තර අවශ්‍යයි: "+d.missing.join(", "));
  const tn=String(d.truck||d.truckName||"").trim(),t=db.trucks.find(x=>x.name.trim().toLowerCase()===tn.toLowerCase());
@@ -211,7 +211,7 @@ function handleAICommand(d){
   const tab=String(d.tab||"").toLowerCase();if(!["bill","history","debts","reports","manage","ai"].includes(tab))throw new Error("ඇප් එකේ එම කොටස හඳුනාගන්න බැහැ.");
   switchTab(tab);const text=answer||"ඔයා ඉල්ලපු කොටසට ගියා.";addAIMessage(text,"assistant");speakAI(text,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}});return
  }
- if(d.type==="bill_draft"){const n=normalizeAIDraft(d);showAIDraftPreview(n);if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return}
+ if(d.type==="bill_draft"){const n=normalizeAIDraft(d);aiBillCollecting=false;aiBillMode=false;$("aiBillMode").classList.remove("active");$("aiBillMode").textContent="＋ බිල්පතක් හදන්න";$("aiInput").placeholder="AI වෙත පණිවිඩය ලියන්න";showAIDraftPreview(n);if(aiVoiceCallMode)speakAI("බිල් කෙටුම්පත සකස් කළා. තිරයේ විස්තර බලලා තහවුරු කරන්න.",()=>{aiVoiceBusy=false;startAIListening()});return}
  if(d.type==="payment_draft"){
   const t=aiTruck(d.truck),amount=Number(d.amount);if(!t)throw new Error("ලොරි අංකය හඳුනාගන්න බැහැ.");const balance=outstanding(t.id);
   if(!Number.isFinite(amount)||amount<=0||amount>balance)throw new Error("ගෙවීම ධන මුදලක් විය යුතු අතර "+money(balance)+" ණය ශේෂය ඉක්මවන්න බැහැ.");
@@ -261,10 +261,15 @@ async function sendAIMessage(event){
  "ණය ගෙවීමක් සටහන් කිරීමට: {\"type\":\"payment_draft\",\"truck\":\"exact truck name\",\"amount\":1000,\"answer\":\"...\"}. අලුත් ණයක් එක් කිරීමට: {\"type\":\"debt_draft\",\"truck\":\"exact truck name\",\"amount\":1000,\"answer\":\"...\"}.\n"+
  "බඩු මිල වෙනස් කිරීමට: {\"type\":\"price_draft\",\"item\":\"exact item name\",\"price\":100,\"answer\":\"...\"}. රියදුරු නම වෙනස් කිරීමට: {\"type\":\"driver_draft\",\"truck\":\"exact truck name\",\"driver\":\"name\",\"answer\":\"...\"}. ලොරියක් එක් කිරීමට: {\"type\":\"truck_draft\",\"truck\":\"number\",\"driver\":\"name or empty\",\"answer\":\"...\"}.\n"+
  "දත්ත වෙනස් කරන කිසිම ක්‍රියාවක් තනිවම කරන්න එපා; app එකේ confirmation preview එකක් පෙන්වන්න. නිශ්චිත ලොරිය/බඩු/මුදල නැත්නම් guess නොකර ප්‍රශ්නයක් අහන්න. බිල්පතේ මිල සහ එකතු app එකෙන් ගණනය වේ.\n\n";
- const billGuide="\n\nBill draft mode: return ONLY JSON type bill_draft. Use ALL bill details from recent conversation history, not only the latest message. If the user has already supplied the truck, driver, items, quantities, advance and hire, create the draft immediately; do not give advice or ask them to repeat details. Match spoken variants: ඇල්මීනියං/ඇලුමිනියම් = ඇලුමීනියම්; තබ/තඹ = තඹ. Use exact current item and truck names. Ask only for genuinely missing essential details. Schema: "+'{"type":"bill_draft","truck":"exact truck","driver":"driver name","date":"YYYY-MM-DD","items":[{"name":"යකඩ","kg":10}],"basins":[],"advance":0,"hire":0,"debtDeduction":0,"paidAmount":0,"note":"","missing":[],"answer":"බිල් කෙටුම්පත සකස් කළා"}';
+ const billGuide="\n\nBill draft mode: return ONLY JSON type bill_draft. Use ALL bill details from recent conversation history, not only the latest message. Create a draft only when the user explicitly asks to make/prepare the bill. Do not invent missing details. Match spoken variants: ඇල්මීනියං/ඇලුමිනියම් = ඇලුමිනියම්; තබ/තඹ = තඹ. Use exact current item and truck names. If an essential detail is missing, return type chat and ask naturally for only that detail. Schema: "+'{"type":"bill_draft","truck":"exact truck","driver":"driver name","date":"YYYY-MM-DD","items":[{"name":"යකඩ","kg":10}],"basins":[],"advance":0,"hire":0,"debtDeduction":0,"paidAmount":0,"note":"","missing":[],"answer":"බිල් කෙටුම්පත සකස් කළා"}';
  const recentUserText=aiHistory.filter(x=>x.role==="user").slice(-8).map(x=>x.content).join(" ");
- const billIntent=aiBillMode||/(බිල්|බිල්පත|bill)/i.test(message)||(/(ලොරිය|රියදුරු|හසන්ත)/.test(recentUserText)&&/(කිලෝ|kg|දාපන්|දමන්න|අත්තිකාරම්|හයර්)/i.test(message));
- const prompt=billIntent?(message+billGuide+"\\n\\nඅනිවාර්යයි: පෙර කතාබහේ ආරම්භ කළ බිල්පතේ විස්තර සමඟ මේ පණිවිඩය එකතු කර එකම bill_draft එකක් සාදන්න. JSON පමණක් දෙන්න."):(message+guide);
+ const startsBillCollection=/(මම.{0,40}බිල්.{0,35}(කියන්නම්|විස්තර)|බිල්.{0,35}(විස්තර|කියන්නම්).{0,35}(අහගෙන|ඉන්න)|විස්තර ටික.*කියන්නම්)/i.test(message);
+ if(startsBillCollection){aiBillCollecting=true;aiBillMode=true;$("aiBillMode").classList.add("active");$("aiBillMode").textContent="✓ බිල් විස්තර අහගෙන ඉන්නවා";$("aiInput").placeholder="බිල් විස්තර එකින් එක කියන්න..."}
+ const finalBillRequest=/(බිල්.*(හද|සකස්)|හදලා දෙන්න|බිල්පත.*(හද|සකස්)|දැන්.*හදන්න)/i.test(message);
+ const collectingDetails=aiBillCollecting&&!finalBillRequest;
+ const billIntent=!collectingDetails&&(aiBillMode||/(බිල්|බිල්පත|bill)/i.test(message)||(/(ලොරිය|රියදුරු|හසන්ත)/.test(recentUserText)&&/(කිලෝ|kg|දාපන්|දමන්න|අත්තිකාරම්|හයර්)/i.test(message)));
+ const collectGuide="\n\nBill collection mode: The user is giving bill details step by step. Return ONLY JSON {\\"type\\":\\"chat\\",\\"answer\\":\\"හා, කියන්න. මම විස්තර ටික සටහන් කරගෙන ඉන්නම්.\\"}. Acknowledge the latest detail naturally and invite the next detail. NEVER return bill_draft until the user explicitly says to make the bill. Use the conversation history to understand that these details belong to one bill.";
+ const prompt=collectingDetails?(message+guide+collectGuide):(billIntent?(message+billGuide+"\n\nඅනිවාර්යයි: පෙර කතාබහේ ආරම්භ කළ බිල්පතේ සියලු විස්තර එකතු කර එකම bill_draft එකක් සාදන්න. JSON පමණක් දෙන්න."):(message+guide));
  try{
   const response=await fetch(AI_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:prompt,history:aiHistory.slice(-10),context:buildAIContext()})});
   let data={};try{data=await response.json()}catch(_){}
@@ -272,7 +277,6 @@ async function sendAIMessage(event){
   aiHistory.push({role:"user",content:message},{role:"assistant",content:data.answer});aiHistory=aiHistory.slice(-10);
   try{
    const d=parseAIDraft(data.answer);
-   if(aiBillMode&&d.type!=="bill_draft")throw new Error("බිල් කෙටුම්පතක් ලැබුණේ නැහැ.");
    if(d.type==="bill_draft"||d.type==="chat"||d.type==="navigate"||d.type==="payment_draft"||d.type==="debt_draft"||d.type==="price_draft"||d.type==="driver_draft"||d.type==="truck_draft")handleAICommand(d);
    else {const text=String(d.answer||"AI පිළිතුර තේරුම් ගන්න බැරි වුණා.");addAIMessage(text,"assistant");speakAI(text,()=>{if(aiVoiceCallMode){aiVoiceBusy=false;startAIListening()}})}
    waiting.remove();
