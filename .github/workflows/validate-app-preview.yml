@@ -44,3 +44,7 @@ jobs:
           grep -q 'holder.appendChild(compactStyle)' app-preview/app.js
           ! grep -q 'parsed.head.appendChild(compactStyle)' app-preview/app.js
           grep -q 'sign{margin-top:22px' app-preview/app.js
+          grep -q 'function fitBillToA4(root)' app-preview/app.js
+          grep -q 'fitBillToA4(holder)' app-preview/app.js
+          grep -q 'fitBillToA4(frame.contentDocument)' app-preview/app.js
+          grep -q 'pagebreak:{mode:' app-preview/app.js
