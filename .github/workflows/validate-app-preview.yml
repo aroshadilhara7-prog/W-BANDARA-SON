@@ -41,4 +41,6 @@ jobs:
       - name: Ensure PDF export uses compact one-page layout
         run: |
           grep -q 'compactStyle.textContent' app-preview/app.js
+          grep -q 'holder.appendChild(compactStyle)' app-preview/app.js
+          ! grep -q 'parsed.head.appendChild(compactStyle)' app-preview/app.js
           grep -q 'sign{margin-top:22px' app-preview/app.js
