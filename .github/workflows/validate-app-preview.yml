@@ -37,3 +37,8 @@ jobs:
         run: |
           ! grep -F ' kg × ' app-preview/app.js
           grep -F ' kg = ' app-preview/app.js
+
+      - name: Ensure PDF export uses compact one-page layout
+        run: |
+          grep -q 'compactStyle.textContent' app-preview/app.js
+          grep -q 'sign{margin-top:22px' app-preview/app.js
