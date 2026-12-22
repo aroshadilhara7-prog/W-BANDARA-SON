@@ -32,3 +32,8 @@ jobs:
           grep -q 'item_draft' app-preview/app.js
           grep -q 'basin_draft' app-preview/app.js
           grep -q 'truck_manage_draft' app-preview/app.js
+
+      - name: Ensure shared bill text hides unit prices
+        run: |
+          ! grep -F ' kg × ' app-preview/app.js
+          grep -F ' kg = ' app-preview/app.js
